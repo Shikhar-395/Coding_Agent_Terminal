@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "bin": {
-    "pie": "bun index.ts"
+    "pie": "./index.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5"
@@ -13,6 +13,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "commander": "^15.1.0"
+    "commander": "^15.1.0",
+    "openai": "^7.66.0"
   }
 }
