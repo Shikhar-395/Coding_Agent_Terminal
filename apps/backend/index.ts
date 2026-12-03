@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import OpenAI from "openai";
 import { listFiles, readFileSafe } from "./tools/files";
+import { confirmAction } from "./tools/approval";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -237,4 +238,15 @@ program
     }
   });
 
+  program
+  .command("approve-test")
+  .description("Test Pie's approval prompt")
+  .action(async () => {
+    const approved = await confirmAction({
+      title: "Pie wants to test approval",
+      details: "This is only a test. No files or commands will be changed.",
+    });
+
+    console.log(approved ? "Approved" : "Denied");
+  });
 program.parse();
