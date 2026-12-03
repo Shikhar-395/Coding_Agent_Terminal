@@ -2,7 +2,7 @@
 
 import { Command } from "commander";
 import OpenAI from "openai";
-import { listFiles } from "./tools/files";
+import { listFiles, readFileSafe } from "./tools/files";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +95,19 @@ function createClientAndModel() {
   };
 }
 
+function findMentionedFiles(prompt: string, files: string[]) {
+  const normalizedPrompt= prompt.toLowerCase()
+
+  return files.filter((file)=> {
+    const normalizedFile= file.toLowerCase()
+
+    return (
+      normalizedPrompt.includes(normalizedFile) || normalizedPrompt.includes(path.basename(normalizedFile))
+    )
+  })
+}
+
+
 const program = new Command();
 
 program
@@ -109,6 +122,21 @@ program
       })
 
       const fileContext = files.map((file) => `- ${file}`).join("\n");
+      const mentionedFile= findMentionedFiles(prompt, files)
+
+      const fileContents= await Promise.all(
+        mentionedFile.slice(0, 5).map(async(file) => {
+          const content = await readFileSafe(file, {
+            rootDir: process.cwd()
+          })
+          return [
+            `File: ${file}`, "```", content, "```",
+          ].join("\n")
+        })
+      )
+
+      const fileContentContext = fileContents.length > 0 ? fileContents.join("\n\n") : "No file contents were provided.";
+
       const { client, model } = createClientAndModel();
 
       const response = await client.responses.create({
@@ -125,6 +153,8 @@ program
           "Project files:",
           fileContext,
           "",
+          "Selected file contents:",
+          fileContentContext,
           "User request:",
           prompt,
         ].join("\n"),

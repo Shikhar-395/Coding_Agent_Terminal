@@ -1,4 +1,5 @@
-import {readdir} from "node:fs/promises"
+import { error } from "node:console";
+import {readdir, readFile} from "node:fs/promises"
 import path from "node:path"
 
 type ListFilesOptions= {
@@ -6,6 +7,10 @@ type ListFilesOptions= {
     maxFile?: number;
     maxDepths?: number;
 }
+type ReadFileOptions = {
+  rootDir?: string;
+  maxCharacters?: number;
+};
 
 const IGNORED_DIRS = new Set([
   "node_modules",
@@ -66,4 +71,25 @@ export async function listFiles(option: ListFilesOptions= {}) {
     await walk(rootDir, 0);
 
     return files;
+}
+
+export async function readFileSafe(relativeFilePath:string, option:ReadFileOptions={}){
+    const rootDir= path.resolve(option.rootDir ?? process.cwd())
+    const maxCharacters = option.maxCharacters ?? 12_000;
+    const absolutePath = path.resolve(rootDir, relativeFilePath);
+
+    if(!absolutePath.startsWith(rootDir + path.sep)) {
+        throw new Error(`Refusing to read outside project: ${relativeFilePath}`);    
+    }
+
+    const content= await readFile(absolutePath, "utf-8")
+    if (content.length > maxCharacters) {
+        return [
+            content.slice(0, maxCharacters),
+            "",
+            `[File truncated after ${maxCharacters} characters]`,
+        ].join("\n");
+    }
+
+    return content
 }
