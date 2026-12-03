@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { createClientAndModel } from "./auth";
 import { listFiles, readFileSafe } from "./tools/files";
 import { confirmAction } from "./tools/approval";
+import { runCommadWithApproval } from "./tools/commads";
 
 const program = new Command();
 
@@ -37,6 +38,24 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "run_command",
+    description:
+      "Run a terminal command in the current project after explicit human approval.",
+    parameters: {
+      type: "object",
+      properties: {
+        command: {
+          type: "string",
+          description: "The terminal command to run.",
+        },
+      },
+      required: ["command"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
 ];
 
 async function runTool(name: string, rawArgument: string) {
@@ -52,6 +71,13 @@ async function runTool(name: string, rawArgument: string) {
       ok: true,
       files,
     };
+  }
+
+  if (name === "run_command") {
+    return runCommadWithApproval({
+      command: args.command,
+      cwd: process.cwd(),
+    });
   }
 
   if (name === "read_file") {
@@ -101,6 +127,7 @@ program
           "You are Pie, a coding-agent CLI.",
           "Use tools when you need accurate project file information.",
           "Do not guess file contents. Use read_file when exact code matters.",
+          "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
           "Never try to read secret files like .env files.",
         ].join("\n"),
         input: prompt,
