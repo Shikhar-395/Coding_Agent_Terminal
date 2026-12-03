@@ -1,12 +1,12 @@
-import { error } from "node:console";
-import {readdir, readFile} from "node:fs/promises"
-import path from "node:path"
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 
-type ListFilesOptions= {
-    rootDir?: string;
-    maxFile?: number;
-    maxDepths?: number;
-}
+type ListFilesOptions = {
+  rootDir?: string;
+  maxFiles?: number;
+  maxDepth?: number;
+};
+
 type ReadFileOptions = {
   rootDir?: string;
   maxCharacters?: number;
@@ -31,65 +31,82 @@ const IGNORED_FILES = new Set([
   ".env.production.local",
 ]);
 
-export async function listFiles(option: ListFilesOptions= {}) {
-    const rootDir= option.rootDir ?? process.cwd()
-    const maxDepths= option.maxDepths ?? 5
-    const maxFile= option.maxFile ?? 20
+export async function listFiles(option: ListFilesOptions = {}) {
+  const rootDir = option.rootDir ?? process.cwd();
+  const maxDepth = option.maxDepth ?? 5;
+  const maxFiles = option.maxFiles ?? 200;
 
-    const files: string[]= []
+  const files: string[] = [];
 
-    async function walk(currentDir: string, depth: number) {
-        if(files.length >= maxFile) return
-        if(depth > maxDepths) return
+  async function walk(currentDir: string, depth: number) {
+    if (files.length >= maxFiles) return;
+    if (depth > maxDepth) return;
 
-        const entries= await readdir(currentDir, {
-            withFileTypes: true
-        })
+    const entries = await readdir(currentDir, {
+      withFileTypes: true,
+    });
 
-        entries.sort((a,b) => a.name.localeCompare(b.name))
+    entries.sort((a, b) => a.name.localeCompare(b.name));
 
-        for(const entry of entries){
-            if (files.length >= maxFile) return;
+    for (const entry of entries) {
+      if (files.length >= maxFiles) return;
 
-            if (entry.isDirectory() && IGNORED_DIRS.has(entry.name)) {
-                continue;
-            }
+      if (entry.isDirectory() && IGNORED_DIRS.has(entry.name)) {
+        continue;
+      }
 
-            if (entry.isFile() && IGNORED_FILES.has(entry.name)) {
-                continue;
-            }
-            const fullPath= path.join(currentDir, entry.name)
-            const relativePath= path.relative(rootDir, fullPath)
-            
-            if(entry.isDirectory()){
-                await walk(fullPath, depth+1)
-            }else if(entry.isFile()){
-                files.push(relativePath)
-            }
-        }
+      if (entry.isFile() && IGNORED_FILES.has(entry.name)) {
+        continue;
+      }
+
+      const fullPath = path.join(currentDir, entry.name);
+      const relativePath = path.relative(rootDir, fullPath);
+
+      if (entry.isDirectory()) {
+        await walk(fullPath, depth + 1);
+      } else if (entry.isFile()) {
+        files.push(relativePath);
+      }
     }
-    await walk(rootDir, 0);
+  }
 
-    return files;
+  await walk(rootDir, 0);
+
+  return files;
 }
 
-export async function readFileSafe(relativeFilePath:string, option:ReadFileOptions={}){
-    const rootDir= path.resolve(option.rootDir ?? process.cwd())
-    const maxCharacters = option.maxCharacters ?? 12_000;
-    const absolutePath = path.resolve(rootDir, relativeFilePath);
+export async function readFileSafe(
+  relativeFilePath: string,
+  option: ReadFileOptions = {},
+) {
+  const rootDir = path.resolve(option.rootDir ?? process.cwd());
+  const maxCharacters = option.maxCharacters ?? 12_000;
+  const absolutePath = path.resolve(rootDir, relativeFilePath);
 
-    if(!absolutePath.startsWith(rootDir + path.sep)) {
-        throw new Error(`Refusing to read outside project: ${relativeFilePath}`);    
-    }
+  const fileName = path.basename(absolutePath).toLowerCase();
 
-    const content= await readFile(absolutePath, "utf-8")
-    if (content.length > maxCharacters) {
-        return [
-            content.slice(0, maxCharacters),
-            "",
-            `[File truncated after ${maxCharacters} characters]`,
-        ].join("\n");
-    }
+  if (
+    fileName === ".env" ||
+    fileName.startsWith(".env.") ||
+    fileName.includes("secret") ||
+    fileName.includes("key")
+  ) {
+    throw new Error(`Refusing to read possible secret file: ${relativeFilePath}`);
+  }
 
-    return content
+  if (!absolutePath.startsWith(rootDir + path.sep)) {
+    throw new Error(`Refusing to read outside project: ${relativeFilePath}`);
+  }
+
+  const content = await readFile(absolutePath, "utf-8");
+
+  if (content.length > maxCharacters) {
+    return [
+      content.slice(0, maxCharacters),
+      "",
+      `[File truncated after ${maxCharacters} characters]`,
+    ].join("\n");
+  }
+
+  return content;
 }

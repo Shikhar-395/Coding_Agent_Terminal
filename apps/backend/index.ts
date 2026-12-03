@@ -95,20 +95,72 @@ function createClientAndModel() {
   };
 }
 
-function findMentionedFiles(prompt: string, files: string[]) {
-  const normalizedPrompt= prompt.toLowerCase()
-
-  return files.filter((file)=> {
-    const normalizedFile= file.toLowerCase()
-
-    return (
-      normalizedPrompt.includes(normalizedFile) || normalizedPrompt.includes(path.basename(normalizedFile))
-    )
-  })
-}
-
-
 const program = new Command();
+
+const tools = [
+  {
+    type: "function" as const,
+    name: "list_files",
+    description: "List project files from the current working directory.",
+    parameters: {
+      type: "object",
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: "function" as const,
+    name: "read_file",
+    description: "Read a text file from the current project by relative path.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Relative file path from the current working directory.",
+        },
+      },
+      required: ["path"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+];
+
+async function runTool(name: string, rawArgument: string) {
+  const args = JSON.parse(rawArgument || "{}");
+
+  if (name === "list_files") {
+    const files = await listFiles({
+      rootDir: process.cwd(),
+      maxFiles: 200,
+    });
+
+    return {
+      ok: true,
+      files,
+    };
+  }
+
+  if (name === "read_file") {
+    const content = await readFileSafe(args.path, {
+      rootDir: process.cwd(),
+    });
+
+    return {
+      ok: true,
+      path: args.path,
+      content,
+    };
+  }
+
+  return {
+    ok: false,
+    error: `Unknown tool: ${name}`,
+  };
+}
 
 program
   .name("pie")
@@ -117,48 +169,63 @@ program
   .argument("<prompt>", "What you want Pie to do")
   .action(async (prompt: string) => {
     try {
-      const files= await listFiles({
-        rootDir: process.cwd()
-      })
-
-      const fileContext = files.map((file) => `- ${file}`).join("\n");
-      const mentionedFile= findMentionedFiles(prompt, files)
-
-      const fileContents= await Promise.all(
-        mentionedFile.slice(0, 5).map(async(file) => {
-          const content = await readFileSafe(file, {
-            rootDir: process.cwd()
-          })
-          return [
-            `File: ${file}`, "```", content, "```",
-          ].join("\n")
-        })
-      )
-
-      const fileContentContext = fileContents.length > 0 ? fileContents.join("\n\n") : "No file contents were provided.";
-
       const { client, model } = createClientAndModel();
 
-      const response = await client.responses.create({
+      let response = await client.responses.create({
         model,
         instructions: [
           "You are Pie, a coding-agent CLI.",
-          "You can currently see the user's project file list.",
-          "Do not claim you read file contents unless file contents are provided.",
-          "If the user asks for exact code details, say you need file-reading access first.",
+          "Use tools when you need accurate project file information.",
+          "Do not guess file contents. Use read_file when exact code matters.",
+          "Never try to read secret files like .env files.",
         ].join("\n"),
-        input: [
-          `Current working directory: ${process.cwd()}`,
-          "",
-          "Project files:",
-          fileContext,
-          "",
-          "Selected file contents:",
-          fileContentContext,
-          "User request:",
-          prompt,
-        ].join("\n"),
+        input: prompt,
+        tools,
       });
+
+      for (let step = 0; step < 5; step++) {
+        const toolCalls = response.output.filter(
+          (item) => item.type === "function_call",
+        );
+
+        if (toolCalls.length === 0) {
+          console.log(response.output_text);
+          return;
+        }
+
+        const toolOutputs = await Promise.all(
+          toolCalls.map(async (toolCall) => {
+            try {
+              const result = await runTool(toolCall.name, toolCall.arguments);
+
+              return {
+                type: "function_call_output" as const,
+                call_id: toolCall.call_id,
+                output: JSON.stringify(result),
+              };
+            } catch (error) {
+              const message =
+                error instanceof Error ? error.message : String(error);
+
+              return {
+                type: "function_call_output" as const,
+                call_id: toolCall.call_id,
+                output: JSON.stringify({
+                  ok: false,
+                  error: message,
+                }),
+              };
+            }
+          }),
+        );
+
+        response = await client.responses.create({
+          model,
+          previous_response_id: response.id,
+          input: toolOutputs,
+          tools,
+        });
+      }
 
       console.log(response.output_text);
     } catch (error) {
