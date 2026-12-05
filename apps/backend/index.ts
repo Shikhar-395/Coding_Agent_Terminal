@@ -5,6 +5,7 @@ import { createClientAndModel } from "./auth";
 import { listFiles, readFileSafe } from "./tools/files";
 import { confirmAction } from "./tools/approval";
 import { runCommadWithApproval } from "./tools/commads";
+import { applyPathWithApproval } from "./tools/patches";
 
 const program = new Command();
 
@@ -56,6 +57,32 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "apply_patch",
+    description:
+      "Edit a project file by replacing exact old text with new text after human approval.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Relative file path from the current working directory.",
+        },
+        oldText: {
+          type: "string",
+          description: "Exact text currently in the file.",
+        },
+        newText: {
+          type: "string",
+          description: "Replacement text.",
+        },
+      },
+      required: ["path", "oldText", "newText"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
 ];
 
 async function runTool(name: string, rawArgument: string) {
@@ -91,6 +118,14 @@ async function runTool(name: string, rawArgument: string) {
       content,
     };
   }
+  if (name === "apply_patch") {
+    return applyPathWithApproval({
+      path: args.path,
+      oldText: args.oldText,
+      newText: args.newText,
+      rootDir: process.cwd(),
+    });
+  }
 
   return {
     ok: false,
@@ -100,7 +135,7 @@ async function runTool(name: string, rawArgument: string) {
 
 program
   .name("pie")
-  .description("A learning-focused AI coding agent")
+  .description("A learning-focused coding agent CLI")
   .version("0.1.0");
 
 program

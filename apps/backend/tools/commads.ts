@@ -45,7 +45,7 @@ export async function runCommadWithApproval(options:RunCommandOptions) {
 
     const result = await $`${{ raw: options.command }}`
     .cwd(cwd)
-    .nothrow()
+    .nothrow()      //this show error in detail
     .quiet();
 
     return {
