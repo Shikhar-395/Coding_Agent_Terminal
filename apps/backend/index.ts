@@ -6,6 +6,7 @@ import { listFiles, readFileSafe } from "./tools/files";
 import { confirmAction } from "./tools/approval";
 import { runCommadWithApproval } from "./tools/commads";
 import { applyPathWithApproval } from "./tools/patches";
+import { getGitStatus, getGitDiff } from "./tools/git";
 
 const program = new Command();
 
@@ -83,6 +84,30 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "git_status",
+    description: "Show changed, staged, and untracked files using git status.",
+    parameters: {
+      type: "object",
+      properties: {},
+      required:[],
+      additionalProperties: false,
+    },
+    strict:true
+  },
+  {
+    type: "function" as const,
+    name: "git_diff",
+    description: "Show staged and unstaged git diffs for the current project.",
+    parameters: {
+      type:"object",
+      properties: {},
+      required: [],
+      additionalProperties: false
+    },
+    strict: true
+  }
 ];
 
 async function runTool(name: string, rawArgument: string) {
@@ -127,6 +152,18 @@ async function runTool(name: string, rawArgument: string) {
     });
   }
 
+  if (name === "git_status") {
+    return getGitStatus({
+      cwd: process.cwd(),
+    });
+  }
+
+  if (name === "git_diff") {
+    return getGitDiff({
+      cwd: process.cwd(),
+    });
+  }
+
   return {
     ok: false,
     error: `Unknown tool: ${name}`,
@@ -164,6 +201,7 @@ program
           "Do not guess file contents. Use read_file when exact code matters.",
           "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
           "Never try to read secret files like .env files.",
+          "Use git_status and git_diff when the user asks what changed, asks for a review, or asks about current work.",
         ].join("\n"),
         input: prompt,
         tools,

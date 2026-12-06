@@ -18,7 +18,7 @@ function truncate(text: string, maxCharacters: number) {
   ].join("\n");
 }
 
-export async function gitGitStatus(options: GitToolOptions={}){
+export async function getGitStatus(options: GitToolOptions={}){
     const cwd= options.cwd ?? process.cwd()
     const result= await $`git status --short`
     .cwd(cwd)
