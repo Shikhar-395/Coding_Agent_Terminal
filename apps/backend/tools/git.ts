@@ -1,4 +1,5 @@
 import { $ } from "bun";
+import { confirmAction } from "./approval";
 
 type GitToolOptions = {
   cwd?: string;
@@ -60,4 +61,71 @@ export async function getGitDiff(option: GitToolOptions={}) {
             stderr: staged.stderr.toString(),
         },
     };
+}
+
+export async function commitChangesWithApproval(option:{message:string, cwd?: string}){
+  const cwd= option.cwd ?? process.cwd()
+  const status= await getGitStatus({cwd})
+
+  if (!status.ok) {
+    return {
+      ok: false,
+      error: "Could not read git status.",
+      status,
+    };
+  }
+
+  if (!status.stdout.trim()) {
+    return {
+      ok: false,
+      error: "No git changes to commit.",
+    };
+  }
+
+  const approved= await confirmAction({
+    title: "Pie wants to create a git commit",
+    details:[
+      `Message: ${option.message}`,
+      "",
+      "Changed files:",
+      status.stdout,
+    ].join("\n"),
+  })
+
+  if (!approved) {
+    return {
+      ok: false,
+      denied: true,
+      reason: "User denied git commit.",
+    };
+  }
+
+  const add= await $`git add -- .`
+  .cwd(cwd)
+  .nothrow()
+  .quiet()
+
+  if (add.exitCode !== 0) {
+    return {
+      ok: false,
+      step: "git add",
+      exitCode: add.exitCode,
+      stdout: add.stdout.toString(),
+      stderr: add.stderr.toString(),
+    };
+  }
+
+  const commit= await $`git commit -m ${option.message}`
+  .cwd(cwd)
+  .nothrow()
+  .quiet()
+
+  return {
+    ok: commit.exitCode === 0,
+    step: "git commit",
+    exitCode: commit.exitCode,
+    stdout: commit.stdout.toString(),
+    stderr: commit.stderr.toString(),
+  };
+  
 }

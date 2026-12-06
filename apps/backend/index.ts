@@ -6,7 +6,7 @@ import { listFiles, readFileSafe } from "./tools/files";
 import { confirmAction } from "./tools/approval";
 import { runCommadWithApproval } from "./tools/commads";
 import { applyPathWithApproval } from "./tools/patches";
-import { getGitStatus, getGitDiff } from "./tools/git";
+import { getGitStatus, getGitDiff, commitChangesWithApproval } from "./tools/git";
 
 const program = new Command();
 
@@ -107,6 +107,23 @@ const tools = [
       additionalProperties: false
     },
     strict: true
+  },
+  {
+    type: "function" as const ,
+    name: "git_commit",
+    desciption: "Create a git commit for current changes after explicit human approval.",
+    parameters: {
+      type: "object",
+      properties: {
+        message: {
+          type: "string",
+          description: "Commit message to use.",
+        }
+      },
+      required: ["message"],
+      additionalProperties: false
+    },
+    strict: true
   }
 ];
 
@@ -164,6 +181,13 @@ async function runTool(name: string, rawArgument: string) {
     });
   }
 
+  if (name === "git_commit") {
+    return commitChangesWithApproval({
+      message: args.message,
+      cwd: process.cwd(),
+    });
+  }
+
   return {
     ok: false,
     error: `Unknown tool: ${name}`,
@@ -202,6 +226,8 @@ program
           "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
           "Never try to read secret files like .env files.",
           "Use git_status and git_diff when the user asks what changed, asks for a review, or asks about current work.",
+          "Use git_commit only when the user explicitly asks to commit changes.",
+          "Before git_commit, inspect git_status and git_diff so the commit message is accurate.",
         ].join("\n"),
         input: prompt,
         tools,
