@@ -28,7 +28,7 @@ function assertSafePath(relativeFilePath: string, rootDir:string) {
   return absolutePath;
 }
 
-export async function applyPathWithApproval(options: ApplyPatchOptions) {
+export async function applyPatchWithApproval(options: ApplyPatchOptions) {
     const rootDir = path.resolve(options.rootDir ?? process.cwd());
     const absolutePath = assertSafePath(options.path, rootDir);
 

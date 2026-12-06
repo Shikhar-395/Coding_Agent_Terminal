@@ -19,7 +19,7 @@ function isBlockedCommand(command: string) {
   return BLOCKED_COMMAND_PATTERNS.some((pattern) => pattern.test(command));
 }
 
-export async function runCommadWithApproval(options:RunCommandOptions) {
+export async function runCommandWithApproval(options:RunCommandOptions) {
     const cwd = options.cwd ?? process.cwd();
     if (isBlockedCommand(options.command)) {
         return {

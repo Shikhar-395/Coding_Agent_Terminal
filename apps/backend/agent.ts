@@ -1,7 +1,7 @@
 import { createClientAndModel } from "./auth";
 import { listFiles, readFileSafe } from "./tools/files";
-import { runCommadWithApproval } from "./tools/commads";
-import { applyPathWithApproval } from "./tools/patches";
+import { runCommandWithApproval } from "./tools/commands";
+import { applyPatchWithApproval } from "./tools/patches";
 import {
   commitChangesWithApproval,
   getGitDiff,
@@ -154,14 +154,14 @@ async function runTool(name: string, rawArgument: string) {
   }
 
   if (name === "run_command") {
-    return runCommadWithApproval({
+    return runCommandWithApproval({
       command: args.command,
       cwd: process.cwd(),
     });
   }
 
   if (name === "apply_patch") {
-    return applyPathWithApproval({
+    return applyPatchWithApproval({
       path: args.path,
       oldText: args.oldText,
       newText: args.newText,
