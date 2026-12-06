@@ -6,8 +6,13 @@
   "bin": {
     "pie": "./index.ts"
   },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "devDependencies": {
-    "@types/bun": "^1.4.5"
+    "@types/bun": "^1.4.5",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "typescript": "^7.0.2"
