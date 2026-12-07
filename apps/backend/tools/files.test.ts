@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listFiles, readFileSafe } from "./files";
+import { listFiles, readFileSafe, writeFileSafe } from "./files";
 
 async function createTempProject() {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), "pie-test-"));
@@ -75,5 +75,47 @@ describe("file tools", () => {
     });
 
     expect(content).toContain("[File truncated after 10 characters]");
+  });
+
+  it("writes a new file inside the project", async () => {
+    const rootDir = await createTempProject();
+
+    const result = await writeFileSafe("todo/package.json", '{"name":"todo"}', {
+      rootDir,
+      confirm: async () => true,
+    });
+
+    await expect(
+      readFile(path.join(rootDir, "todo", "package.json"), "utf8"),
+    ).resolves.toBe('{"name":"todo"}');
+    expect(result).toMatchObject({
+      ok: true,
+      path: "todo/package.json",
+    });
+  });
+
+  it("does not write a file when approval is denied", async () => {
+    const rootDir = await createTempProject();
+
+    const result = await writeFileSafe("todo/package.json", "{}", {
+      rootDir,
+      confirm: async () => false,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      denied: true,
+    });
+  });
+
+  it("blocks writing outside the project", async () => {
+    const rootDir = await createTempProject();
+
+    await expect(
+      writeFileSafe("../outside.txt", "nope", {
+        rootDir,
+        confirm: async () => true,
+      }),
+    ).rejects.toThrow("Refusing to write outside project");
   });
 });

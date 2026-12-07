@@ -31,6 +31,37 @@ type AnswerMeta = {
   toolCalls?: number;
 };
 
+export type ActivityItem = {
+  label: string;
+  status?: "success" | "failed" | "denied";
+};
+
+function truncate(text: string, maxLength: number) {
+  if (text.length <= maxLength) {
+    return text;
+  }
+
+  return `${text.slice(0, Math.max(maxLength - 1, 0))}…`;
+}
+
+function compactWhitespace(text: string) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function summarizeCommand(command: unknown) {
+  const rawCommand = typeof command === "string" ? command.trim() : "unknown";
+  const lines = rawCommand.split("\n").filter((line) => line.trim());
+
+  if (lines.length > 1) {
+    return `run shell script (${lines.length} lines): ${truncate(
+      compactWhitespace(lines[0] ?? ""),
+      64,
+    )}`;
+  }
+
+  return `run ${truncate(compactWhitespace(rawCommand), 84)}`;
+}
+
 function formatDuration(durationMs: number) {
   const seconds = Math.max(durationMs / 1000, 0.001);
 
@@ -70,7 +101,11 @@ function formatRunMeta(meta: AnswerMeta) {
 }
 
 export function formatAnswer(answer: string, meta: AnswerMeta = {}) {
-  const lines = answer.trim().split("\n");
+  const trimmedAnswer = answer.trim();
+  const isEmpty = trimmedAnswer.length === 0;
+  const lines = isEmpty
+    ? ["No final response returned. Check the tool activity above."]
+    : trimmedAnswer.split("\n");
   const runMeta = formatRunMeta(meta);
   const side = colorize("│", "dim", process.stdout);
 
@@ -84,8 +119,8 @@ export function formatAnswer(answer: string, meta: AnswerMeta = {}) {
     side,
     ...lines.map((line) => `${side} ${line}`),
     `${colorize("╰─", "dim", process.stdout)} ${colorize(
-      "done",
-      "green",
+      isEmpty ? "no response" : "done",
+      isEmpty ? "yellow" : "green",
       process.stdout,
     )}`,
   ].join("\n");
@@ -109,7 +144,7 @@ export function describeToolCall(name: string, rawArguments: string) {
   }
 
   if (name === "run_command") {
-    return `run ${String(args.command ?? "unknown")}`;
+    return summarizeCommand(args.command);
   }
 
   if (name === "apply_patch") {
@@ -125,16 +160,62 @@ export function describeToolCall(name: string, rawArguments: string) {
   }
 
   if (name === "git_commit") {
-    return `git commit ${String(args.message ?? "no message")}`;
+    return `git commit ${truncate(String(args.message ?? "no message"), 64)}`;
   }
 
   return name;
 }
 
-export function formatActivity(labels: string[]) {
-  const toolCount = labels.length;
+function normalizeActivityItem(item: string | ActivityItem): ActivityItem {
+  if (typeof item === "string") {
+    return {
+      label: item,
+      status: "success",
+    };
+  }
+
+  return {
+    ...item,
+    status: item.status ?? "success",
+  };
+}
+
+function formatActivityIcon(status: ActivityItem["status"]) {
+  if (status === "failed") {
+    return colorize("✗", "red", process.stdout);
+  }
+
+  if (status === "denied") {
+    return colorize("!", "yellow", process.stdout);
+  }
+
+  return colorize("✓", "green", process.stdout);
+}
+
+export function formatActivity(items: Array<string | ActivityItem>) {
+  const activityItems = items.map(normalizeActivityItem);
+  const toolCount = activityItems.length;
   const noun = toolCount === 1 ? "tool" : "tools";
   const side = colorize("│", "dim", process.stdout);
+  const failedCount = activityItems.filter(
+    (item) => item.status === "failed",
+  ).length;
+  const deniedCount = activityItems.filter(
+    (item) => item.status === "denied",
+  ).length;
+  const footer =
+    failedCount > 0
+      ? colorize("needs attention", "yellow", process.stdout)
+      : deniedCount > 0
+        ? colorize("not approved", "yellow", process.stdout)
+        : colorize("results ready", "green", process.stdout);
+  const summary = [
+    `${toolCount} ${noun}`,
+    failedCount > 0 ? `${failedCount} failed` : undefined,
+    deniedCount > 0 ? `${deniedCount} denied` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return [
     "",
@@ -143,18 +224,14 @@ export function formatActivity(labels: string[]) {
       "cyan",
       process.stdout,
     )} ${colorize("·", "dim", process.stdout)} ${colorize(
-      `${toolCount} ${noun}`,
+      summary,
       "dim",
       process.stdout,
     )}`,
-    ...labels.map(
-      (label) => `${side} ${colorize("✓", "green", process.stdout)} ${label}`,
+    ...activityItems.map(
+      (item) => `${side} ${formatActivityIcon(item.status)} ${item.label}`,
     ),
-    `${colorize("╰─", "dim", process.stdout)} ${colorize(
-      "results ready",
-      "green",
-      process.stdout,
-    )}`,
+    `${colorize("╰─", "dim", process.stdout)} ${footer}`,
   ].join("\n");
 }
 

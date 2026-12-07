@@ -1,5 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { confirmAction } from "./approval";
 
 type ListFilesOptions = {
   rootDir?: string;
@@ -10,6 +11,12 @@ type ListFilesOptions = {
 type ReadFileOptions = {
   rootDir?: string;
   maxCharacters?: number;
+};
+
+type WriteFileOptions = {
+  rootDir?: string;
+  confirm?: typeof confirmAction;
+  maxPreviewCharacters?: number;
 };
 
 const IGNORED_DIRS = new Set([
@@ -91,7 +98,9 @@ export async function readFileSafe(
     fileName.includes("secret") ||
     fileName.includes("key")
   ) {
-    throw new Error(`Refusing to read possible secret file: ${relativeFilePath}`);
+    throw new Error(
+      `Refusing to read possible secret file: ${relativeFilePath}`,
+    );
   }
 
   if (!absolutePath.startsWith(rootDir + path.sep)) {
@@ -109,4 +118,94 @@ export async function readFileSafe(
   }
 
   return content;
+}
+
+function assertSafeWritablePath(relativeFilePath: string, rootDir: string) {
+  if (!relativeFilePath.trim()) {
+    throw new Error("File path is required.");
+  }
+
+  const absolutePath = path.resolve(rootDir, relativeFilePath);
+  const relativePath = path.relative(rootDir, absolutePath);
+
+  if (
+    relativePath.startsWith("..") ||
+    path.isAbsolute(relativePath) ||
+    relativePath === ""
+  ) {
+    throw new Error(`Refusing to write outside project: ${relativeFilePath}`);
+  }
+
+  const fileName = path.basename(absolutePath).toLowerCase();
+
+  if (
+    fileName === ".env" ||
+    fileName.startsWith(".env.") ||
+    fileName.includes("secret") ||
+    fileName.includes("key")
+  ) {
+    throw new Error(
+      `Refusing to write possible secret file: ${relativeFilePath}`,
+    );
+  }
+
+  return absolutePath;
+}
+
+function previewContent(content: string, maxCharacters: number) {
+  if (content.length <= maxCharacters) {
+    return content;
+  }
+
+  return [
+    content.slice(0, maxCharacters),
+    "",
+    `[Preview truncated after ${maxCharacters} characters]`,
+  ].join("\n");
+}
+
+export async function writeFileSafe(
+  relativeFilePath: string,
+  content: string,
+  options: WriteFileOptions = {},
+) {
+  const rootDir = path.resolve(options.rootDir ?? process.cwd());
+  const absolutePath = assertSafeWritablePath(relativeFilePath, rootDir);
+  const confirm = options.confirm ?? confirmAction;
+  const maxPreviewCharacters = options.maxPreviewCharacters ?? 4_000;
+
+  const approved = await confirm({
+    title: "Pie wants to write a file",
+    details: [
+      `File: ${relativeFilePath}`,
+      `Characters: ${content.length}`,
+      "",
+      "Content preview:",
+      "```",
+      previewContent(content, maxPreviewCharacters),
+      "```",
+    ].join("\n"),
+  });
+
+  if (!approved) {
+    return {
+      ok: false,
+      denied: true,
+      reason: "User denied file write.",
+      path: relativeFilePath,
+    };
+  }
+
+  await mkdir(path.dirname(absolutePath), {
+    recursive: true,
+  });
+
+  await writeFile(absolutePath, content, "utf8");
+
+  return {
+    ok: true,
+    path: relativeFilePath,
+    characters: content.length,
+    message: "File written.",
+  };
 }

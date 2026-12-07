@@ -17,6 +17,11 @@ describe("ui helpers", () => {
     ).toContain("gpt-test · 1.2s · 2 tools");
   });
 
+  it("formats empty final answers with a clear fallback", () => {
+    expect(formatAnswer("")).toContain("No final response returned");
+    expect(formatAnswer("")).toContain("no response");
+  });
+
   it("formats activity summaries", () => {
     expect(formatActivity(["read apps/backend/index.ts"])).toContain(
       "tools · 1 tool",
@@ -24,6 +29,20 @@ describe("ui helpers", () => {
     expect(formatActivity(["read apps/backend/index.ts"])).toContain(
       "read apps/backend/index.ts",
     );
+  });
+
+  it("formats denied and failed activity rows without success checkmarks", () => {
+    expect(
+      formatActivity([
+        {
+          label: "run shell script (20 lines): mkdir -p todo",
+          status: "denied",
+        },
+      ]),
+    ).toContain("1 denied");
+    expect(
+      formatActivity([{ label: "write todo/package.json", status: "failed" }]),
+    ).toContain("1 failed");
   });
 
   it("describes read_file tool calls", () => {
@@ -39,6 +58,17 @@ describe("ui helpers", () => {
     expect(
       describeToolCall("run_command", JSON.stringify({ command: "bun test" })),
     ).toBe("run bun test");
+  });
+
+  it("summarizes multiline shell commands", () => {
+    expect(
+      describeToolCall(
+        "run_command",
+        JSON.stringify({
+          command: "mkdir -p todo\ncat > todo/package.json <<'EOF'",
+        }),
+      ),
+    ).toBe("run shell script (2 lines): mkdir -p todo");
   });
 
   it("falls back for malformed arguments", () => {

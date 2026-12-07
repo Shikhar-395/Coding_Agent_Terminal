@@ -1,5 +1,5 @@
 import { createClientAndModel } from "./auth";
-import { listFiles, readFileSafe } from "./tools/files";
+import { listFiles, readFileSafe, writeFileSafe } from "./tools/files";
 import { runCommandWithApproval } from "./tools/commands";
 import { applyPatchWithApproval } from "./tools/patches";
 import {
@@ -14,12 +14,15 @@ import {
   logError,
   logInfo,
   logWarning,
+  type ActivityItem,
   withStatus,
 } from "./ui";
 
 type RunAgentOptions = {
   showWorkingDirectory?: boolean;
 };
+
+const maxToolRounds = 12;
 
 const tools = [
   {
@@ -137,6 +140,28 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "write_file",
+    description:
+      "Create or overwrite a project file with exact content after human approval.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Relative file path from the current working directory.",
+        },
+        content: {
+          type: "string",
+          description: "full file content to write",
+        },
+      },
+      required: ["path", "content"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
 ];
 
 async function runTool(name: string, rawArgument: string) {
@@ -201,10 +226,34 @@ async function runTool(name: string, rawArgument: string) {
     });
   }
 
+  if (name === "write_file") {
+    return writeFileSafe(args.path, args.content, {
+      rootDir: process.cwd(),
+    });
+  }
+
   return {
     ok: false,
     error: `Unknown tool: ${name}`,
   };
+}
+
+function getToolStatus(result: unknown): ActivityItem["status"] {
+  if (!result || typeof result !== "object") {
+    return "success";
+  }
+
+  const record = result as Record<string, unknown>;
+
+  if (record.denied === true) {
+    return "denied";
+  }
+
+  if (record.ok === false) {
+    return "failed";
+  }
+
+  return "success";
 }
 
 export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
@@ -233,13 +282,16 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
           "Use git_status and git_diff when the user asks what changed, asks for a review, or asks about current work.",
           "Use git_commit only when the user explicitly asks to commit changes.",
           "Before git_commit, inspect git_status and git_diff so the commit message is accurate.",
+          "Use write_file to create new files. Do not create files with heredoc shell commands.",
+          "If write_file is denied or fails, stop and explain the issue. Do not fall back to run_command to write files.",
+          "Use run_command only for commands like installing dependencies, running tests, builds, or starting scripts.",
         ].join("\n"),
         input: prompt,
         tools,
       }),
     );
 
-    for (let step = 0; step < 5; step++) {
+    for (let step = 0; step < maxToolRounds; step++) {
       const toolCalls = response.output.filter(
         (item) => item.type === "function_call",
       );
@@ -256,49 +308,110 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       }
 
       toolCallCount += toolCalls.length;
-      const toolLabels = toolCalls.map((toolCall) =>
-        describeToolCall(toolCall.name, toolCall.arguments),
-      );
+      const toolResults: Array<{
+        activity: ActivityItem;
+        output: {
+          type: "function_call_output";
+          call_id: string;
+          output: string;
+        };
+      }> = [];
+      let skipRemainingTools = false;
 
-      const toolOutputs = await Promise.all(
-        toolCalls.map(async (toolCall) => {
-          try {
-            const result = await runTool(toolCall.name, toolCall.arguments);
+      for (const toolCall of toolCalls) {
+        const label = describeToolCall(toolCall.name, toolCall.arguments);
 
-            return {
+        if (skipRemainingTools) {
+          toolResults.push({
+            activity: {
+              label,
+              status: "denied",
+            },
+            output: {
+              type: "function_call_output" as const,
+              call_id: toolCall.call_id,
+              output: JSON.stringify({
+                ok: false,
+                denied: true,
+                reason: "Skipped because a previous tool approval was denied.",
+              }),
+            },
+          });
+          continue;
+        }
+
+        try {
+          const result = await runTool(toolCall.name, toolCall.arguments);
+          const status = getToolStatus(result);
+          const activity: ActivityItem = {
+            label,
+            status,
+          };
+
+          if (status === "denied") {
+            skipRemainingTools = true;
+          }
+
+          toolResults.push({
+            activity,
+            output: {
               type: "function_call_output" as const,
               call_id: toolCall.call_id,
               output: JSON.stringify(result),
-            };
-          } catch (error) {
-            const message =
-              error instanceof Error ? error.message : String(error);
+            },
+          });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
 
-            logWarning(
-              `${describeToolCall(toolCall.name, toolCall.arguments)} failed`,
-            );
+          logWarning(`${label} failed`);
 
-            return {
+          toolResults.push({
+            activity: {
+              label,
+              status: "failed",
+            } satisfies ActivityItem,
+            output: {
               type: "function_call_output" as const,
               call_id: toolCall.call_id,
               output: JSON.stringify({
                 ok: false,
                 error: message,
               }),
-            };
-          }
-        }),
-      );
-      console.log(formatActivity(toolLabels));
+            },
+          });
+        }
+      }
+      console.log(formatActivity(toolResults.map((result) => result.activity)));
 
       response = await withStatus("thinking with tool results", () =>
         client.responses.create({
           model,
           previous_response_id: response.id,
-          input: toolOutputs,
+          input: toolResults.map((result) => result.output),
           tools,
         }),
       );
+    }
+
+    const pendingToolCalls = response.output.filter(
+      (item) => item.type === "function_call",
+    );
+
+    if (pendingToolCalls.length > 0) {
+      console.log(
+        formatAnswer(
+          `Stopped after ${maxToolRounds} tool rounds. The last response still requested ${pendingToolCalls.length} more tool call${
+            pendingToolCalls.length === 1 ? "" : "s"
+          }. Please ask Pie to continue.`,
+          {
+            model: modelName,
+            durationMs: Date.now() - startedAt,
+            toolCalls: toolCallCount,
+          },
+        ),
+      );
+      return;
     }
 
     console.log(

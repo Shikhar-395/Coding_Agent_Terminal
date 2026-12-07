@@ -27,6 +27,8 @@ out/
 build
 dist
 
+# Local generated apps
+apps/todo/
 
 # Debug
 npm-debug.log*
