@@ -1,15 +1,23 @@
-# backend
+# shikhar_code
 
-To install dependencies:
+A learning-focused coding agent CLI.
+
+## Run without installing
+
+```bash
+bunx shikhar_code
+```
+
+## Install globally
+
+```bash
+bun add -g shikhar_code
+shikhar_code
+```
+
+## Development
 
 ```bash
 bun install
-```
-
-To run:
-
-```bash
 bun run index.ts
 ```
-
-This project was created using `bun init` in bun v1.3.14. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.

@@ -8,7 +8,7 @@ import { confirmAction } from "./tools/approval";
 const program = new Command();
 
 program
-  .name("pie")
+  .name("shikhar_code")
   .description("A learning-focused coding agent CLI")
   .version("0.1.0");
 
