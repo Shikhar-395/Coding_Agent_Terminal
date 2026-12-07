@@ -6,6 +6,7 @@ type WritableStreamLike = {
 const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const colors = {
   dim: "\x1b[2m",
+  cyan: "\x1b[36m",
   green: "\x1b[32m",
   yellow: "\x1b[33m",
   red: "\x1b[31m",
@@ -24,15 +25,69 @@ function colorize(
   return `${colors[color]}${text}${colors.reset}`;
 }
 
-export function formatAnswer(answer: string) {
+type AnswerMeta = {
+  model?: string;
+  durationMs?: number;
+  toolCalls?: number;
+};
+
+function formatDuration(durationMs: number) {
+  const seconds = Math.max(durationMs / 1000, 0.001);
+
+  return `${seconds.toFixed(1)}s`;
+}
+
+function formatToolCount(toolCalls: number) {
+  const noun = toolCalls === 1 ? "tool" : "tools";
+
+  return `${toolCalls} ${noun}`;
+}
+
+function formatRunMeta(meta: AnswerMeta) {
+  const parts = [];
+
+  if (meta.model) {
+    parts.push(meta.model);
+  }
+
+  if (typeof meta.durationMs === "number") {
+    parts.push(formatDuration(meta.durationMs));
+  }
+
+  if (typeof meta.toolCalls === "number" && meta.toolCalls > 0) {
+    parts.push(formatToolCount(meta.toolCalls));
+  }
+
+  if (parts.length === 0) {
+    return "";
+  }
+
+  return ` ${colorize("·", "dim", process.stdout)} ${colorize(
+    parts.join(" · "),
+    "cyan",
+    process.stdout,
+  )}`;
+}
+
+export function formatAnswer(answer: string, meta: AnswerMeta = {}) {
   const lines = answer.trim().split("\n");
+  const runMeta = formatRunMeta(meta);
+  const side = colorize("│", "dim", process.stdout);
 
   return [
     "",
-    colorize("╭─ pie", "green", process.stdout),
-    "│",
-    ...lines.map((line) => `│ ${line}`),
-    colorize("╰─ done", "green", process.stdout),
+    `${colorize("╭─", "dim", process.stdout)} ${colorize(
+      "pie",
+      "green",
+      process.stdout,
+    )}${runMeta}`,
+    side,
+    ...lines.map((line) => `${side} ${line}`),
+    `${colorize("╰─", "dim", process.stdout)} ${colorize(
+      "done",
+      "green",
+      process.stdout,
+    )}`,
   ].join("\n");
 }
 
@@ -79,14 +134,27 @@ export function describeToolCall(name: string, rawArguments: string) {
 export function formatActivity(labels: string[]) {
   const toolCount = labels.length;
   const noun = toolCount === 1 ? "tool" : "tools";
+  const side = colorize("│", "dim", process.stdout);
 
   return [
     "",
-    colorize(`╭─ activity · ${toolCount} ${noun}`, "dim", process.stdout),
+    `${colorize("╭─", "dim", process.stdout)} ${colorize(
+      "tools",
+      "cyan",
+      process.stdout,
+    )} ${colorize("·", "dim", process.stdout)} ${colorize(
+      `${toolCount} ${noun}`,
+      "dim",
+      process.stdout,
+    )}`,
     ...labels.map(
-      (label) => `│ ${colorize("•", "green", process.stdout)} ${label}`,
+      (label) => `${side} ${colorize("✓", "green", process.stdout)} ${label}`,
     ),
-    colorize("╰─ complete", "dim", process.stdout),
+    `${colorize("╰─", "dim", process.stdout)} ${colorize(
+      "results ready",
+      "green",
+      process.stdout,
+    )}`,
   ].join("\n");
 }
 
@@ -113,27 +181,49 @@ export function logError(message: string) {
 }
 
 export function formatSessionHeader(cwd: string) {
+  const side = colorize("│", "dim", process.stdout);
+
   return [
     "",
-    "🥧 Pie session",
-    "────────────────────────────",
-    `cwd: ${cwd}`,
-    "Type / to list commands. Type exit to leave.",
+    `${colorize("╭─", "dim", process.stdout)} ${colorize(
+      "pie session",
+      "green",
+      process.stdout,
+    )}`,
+    `${side} ${colorize("cwd", "cyan", process.stdout)} ${cwd}`,
+    `${side} ${colorize("/", "cyan", process.stdout)} commands ${colorize(
+      "·",
+      "dim",
+      process.stdout,
+    )} ${colorize("exit", "cyan", process.stdout)} to leave`,
+    `${colorize("╰─", "dim", process.stdout)} ${colorize(
+      "ready",
+      "green",
+      process.stdout,
+    )}`,
     "",
   ].join("\n");
 }
 
 export function formatSessionHelp() {
+  const side = colorize("│", "dim", process.stdout);
+
   return [
     "",
-    "Pie commands",
-    "────────────────────────────",
-    "/help   Show this help",
-    "/status Show session status",
-    "/clear  Clear the terminal",
-    "/exit   Leave Pie (/quit, /q)",
-    "",
-    "Anything else is sent as a prompt.",
+    `${colorize("╭─", "dim", process.stdout)} ${colorize(
+      "commands",
+      "cyan",
+      process.stdout,
+    )}`,
+    `${side} ${colorize("/help", "cyan", process.stdout)}   Show this help`,
+    `${side} ${colorize("/status", "cyan", process.stdout)} Show session status`,
+    `${side} ${colorize("/clear", "cyan", process.stdout)}  Clear the terminal`,
+    `${side} ${colorize("/exit", "cyan", process.stdout)}   Leave Pie ${colorize(
+      "(/quit, /q)",
+      "dim",
+      process.stdout,
+    )}`,
+    `${colorize("╰─", "dim", process.stdout)} anything else is a prompt`,
     "",
   ].join("\n");
 }
@@ -161,7 +251,13 @@ export function createStatus(
   const render = () => {
     const frame = frames[frameIndex % frames.length] ?? "⠋";
     frameIndex += 1;
-    stream.write(`\r${colorize(frame, "green", stream)} ${currentMessage}`);
+    stream.write(
+      `\r${colorize(frame, "green", stream)} ${colorize(
+        currentMessage,
+        "dim",
+        stream,
+      )}`,
+    );
   };
 
   render();

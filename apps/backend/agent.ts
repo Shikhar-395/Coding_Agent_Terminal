@@ -208,8 +208,13 @@ async function runTool(name: string, rawArgument: string) {
 }
 
 export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
+  const startedAt = Date.now();
+  let modelName = "unknown";
+  let toolCallCount = 0;
+
   try {
     const { client, model } = createClientAndModel();
+    modelName = model;
 
     if (options.showWorkingDirectory ?? true) {
       logInfo(`Working in: ${process.cwd()}`);
@@ -240,10 +245,17 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       );
 
       if (toolCalls.length === 0) {
-        console.log(formatAnswer(response.output_text));
+        console.log(
+          formatAnswer(response.output_text, {
+            model: modelName,
+            durationMs: Date.now() - startedAt,
+            toolCalls: toolCallCount,
+          }),
+        );
         return;
       }
 
+      toolCallCount += toolCalls.length;
       const toolLabels = toolCalls.map((toolCall) =>
         describeToolCall(toolCall.name, toolCall.arguments),
       );
@@ -289,7 +301,13 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       );
     }
 
-    console.log(formatAnswer(response.output_text));
+    console.log(
+      formatAnswer(response.output_text, {
+        model: modelName,
+        durationMs: Date.now() - startedAt,
+        toolCalls: toolCallCount,
+      }),
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
