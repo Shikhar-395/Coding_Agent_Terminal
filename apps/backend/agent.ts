@@ -9,13 +9,17 @@ import {
 } from "./tools/git";
 import {
   describeToolCall,
+  formatActivity,
   formatAnswer,
   logError,
   logInfo,
-  logSuccess,
   logWarning,
   withStatus,
 } from "./ui";
+
+type RunAgentOptions = {
+  showWorkingDirectory?: boolean;
+};
 
 const tools = [
   {
@@ -203,13 +207,15 @@ async function runTool(name: string, rawArgument: string) {
   };
 }
 
-export async function runAgent(prompt: string) {
+export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
   try {
     const { client, model } = createClientAndModel();
 
-    logInfo(`Working in: ${process.cwd()}`);
+    if (options.showWorkingDirectory ?? true) {
+      logInfo(`Working in: ${process.cwd()}`);
+    }
 
-    let response = await withStatus("Thinking...", () =>
+    let response = await withStatus("thinking", () =>
       client.responses.create({
         model,
         instructions: [
@@ -238,13 +244,14 @@ export async function runAgent(prompt: string) {
         return;
       }
 
+      const toolLabels = toolCalls.map((toolCall) =>
+        describeToolCall(toolCall.name, toolCall.arguments),
+      );
+
       const toolOutputs = await Promise.all(
         toolCalls.map(async (toolCall) => {
-          logInfo(describeToolCall(toolCall.name, toolCall.arguments));
-
           try {
             const result = await runTool(toolCall.name, toolCall.arguments);
-            logSuccess(`Finished: ${toolCall.name}`);
 
             return {
               type: "function_call_output" as const,
@@ -255,7 +262,9 @@ export async function runAgent(prompt: string) {
             const message =
               error instanceof Error ? error.message : String(error);
 
-            logWarning(`Tool failed: ${toolCall.name}`);
+            logWarning(
+              `${describeToolCall(toolCall.name, toolCall.arguments)} failed`,
+            );
 
             return {
               type: "function_call_output" as const,
@@ -268,8 +277,9 @@ export async function runAgent(prompt: string) {
           }
         }),
       );
+      console.log(formatActivity(toolLabels));
 
-      response = await withStatus("Thinking with tool results...", () =>
+      response = await withStatus("thinking with tool results", () =>
         client.responses.create({
           model,
           previous_response_id: response.id,

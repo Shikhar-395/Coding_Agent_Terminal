@@ -2,6 +2,7 @@
 
 import { Command } from "commander";
 import { runAgent } from "./agent";
+import { runSession } from "./session";
 import { confirmAction } from "./tools/approval";
 
 const program = new Command();
@@ -24,8 +25,15 @@ program
   });
 
 program
-  .argument("<prompt>", "What you want Pie to do")
-  .action(async (prompt: string) => {
+  .argument("[prompt...]", "What you want Pie to do")
+  .action(async (promptParts: string[] = []) => {
+    const prompt = promptParts.join(" ").trim();
+
+    if (!prompt) {
+      await runSession();
+      return;
+    }
+
     await runAgent(prompt);
   });
 
