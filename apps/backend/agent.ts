@@ -7,6 +7,15 @@ import {
   getGitDiff,
   getGitStatus,
 } from "./tools/git";
+import {
+  describeToolCall,
+  formatAnswer,
+  logError,
+  logInfo,
+  logSuccess,
+  logWarning,
+  withStatus,
+} from "./ui";
 
 const tools = [
   {
@@ -198,22 +207,26 @@ export async function runAgent(prompt: string) {
   try {
     const { client, model } = createClientAndModel();
 
-    let response = await client.responses.create({
-      model,
-      instructions: [
-        "You are Pie, a coding-agent CLI.",
-        "Use tools when you need accurate project file information.",
-        "Do not guess file contents. Use read_file when exact code matters.",
-        "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
-        "Use apply_patch for small targeted edits, but only after reading the file first.",
-        "Never try to read or edit secret files like .env files.",
-        "Use git_status and git_diff when the user asks what changed, asks for a review, or asks about current work.",
-        "Use git_commit only when the user explicitly asks to commit changes.",
-        "Before git_commit, inspect git_status and git_diff so the commit message is accurate.",
-      ].join("\n"),
-      input: prompt,
-      tools,
-    });
+    logInfo(`Working in: ${process.cwd()}`);
+
+    let response = await withStatus("Thinking...", () =>
+      client.responses.create({
+        model,
+        instructions: [
+          "You are Pie, a coding-agent CLI.",
+          "Use tools when you need accurate project file information.",
+          "Do not guess file contents. Use read_file when exact code matters.",
+          "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
+          "Use apply_patch for small targeted edits, but only after reading the file first.",
+          "Never try to read or edit secret files like .env files.",
+          "Use git_status and git_diff when the user asks what changed, asks for a review, or asks about current work.",
+          "Use git_commit only when the user explicitly asks to commit changes.",
+          "Before git_commit, inspect git_status and git_diff so the commit message is accurate.",
+        ].join("\n"),
+        input: prompt,
+        tools,
+      }),
+    );
 
     for (let step = 0; step < 5; step++) {
       const toolCalls = response.output.filter(
@@ -221,14 +234,17 @@ export async function runAgent(prompt: string) {
       );
 
       if (toolCalls.length === 0) {
-        console.log(response.output_text);
+        console.log(formatAnswer(response.output_text));
         return;
       }
 
       const toolOutputs = await Promise.all(
         toolCalls.map(async (toolCall) => {
+          logInfo(describeToolCall(toolCall.name, toolCall.arguments));
+
           try {
             const result = await runTool(toolCall.name, toolCall.arguments);
+            logSuccess(`Finished: ${toolCall.name}`);
 
             return {
               type: "function_call_output" as const,
@@ -238,6 +254,8 @@ export async function runAgent(prompt: string) {
           } catch (error) {
             const message =
               error instanceof Error ? error.message : String(error);
+
+            logWarning(`Tool failed: ${toolCall.name}`);
 
             return {
               type: "function_call_output" as const,
@@ -251,19 +269,21 @@ export async function runAgent(prompt: string) {
         }),
       );
 
-      response = await client.responses.create({
-        model,
-        previous_response_id: response.id,
-        input: toolOutputs,
-        tools,
-      });
+      response = await withStatus("Thinking with tool results...", () =>
+        client.responses.create({
+          model,
+          previous_response_id: response.id,
+          input: toolOutputs,
+          tools,
+        }),
+      );
     }
 
-    console.log(response.output_text);
+    console.log(formatAnswer(response.output_text));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    console.error("Pie failed:");
+    logError("Pie failed");
     console.error(message);
     process.exitCode = 1;
   }
