@@ -5,7 +5,7 @@ A learning-focused coding agent terminal. `shikhar_code` starts **Pie**, an inte
 [![npm package](https://img.shields.io/npm/v/shikhar_code?color=brightgreen&label=npm)](https://www.npmjs.com/package/shikhar_code)
 [![GitHub repository](https://img.shields.io/badge/GitHub-Coding_Agent_Terminal-181717?logo=github)](https://github.com/Shikhar-395/Coding_Agent_Terminal)
 
-![shikhar_code terminal demo](./assets/shikhar-code-terminal.png)
+![shikhar_code terminal demo](./assets/shikhar-code-terminal-error-demo.png)
 
 ## Install
 
