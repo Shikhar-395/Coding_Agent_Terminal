@@ -40,3 +40,4 @@ yarn-error.log*
 *.pem
 
 future_plan.md
+.pie

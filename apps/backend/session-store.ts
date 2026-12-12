@@ -77,7 +77,7 @@ async function appendJsonLine(filePath: string, record: JsonRecord){
     await appendFile(filePath, `${line}\n`, "utf-8")
 }
 
-export async function appenedTranscript(session: PieSessions, entry: {type: "user" | "assistant", text: string, time?: string}) {
+export async function appendTranscript(session: PieSessions, entry: {type: "user" | "assistant", text: string, time?: string}) {
     await appendJsonLine(session.transcriptPath, entry)
 }
 
