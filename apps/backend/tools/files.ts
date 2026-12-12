@@ -27,6 +27,7 @@ const IGNORED_DIRS = new Set([
   "dist",
   "build",
   "coverage",
+  ".pie"
 ]);
 
 const IGNORED_FILES = new Set([
