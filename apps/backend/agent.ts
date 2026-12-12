@@ -1,3 +1,4 @@
+import { appendEvent, appendTranscript, createPieSession } from "./session-store";
 import { createClientAndModel } from "./auth";
 import { listFiles, readFileSafe, writeFileSafe } from "./tools/files";
 import { runCommandWithApproval } from "./tools/commands";
@@ -261,6 +262,15 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
   let modelName = "unknown";
   let toolCallCount = 0;
 
+  const session = await createPieSession({
+    rootDir: process.cwd()
+  })
+
+  await appendTranscript(session, {
+    type: "user",
+    text: prompt
+  })
+
   try {
     const { client, model } = createClientAndModel();
     modelName = model;
@@ -319,6 +329,19 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       let skipRemainingTools = false;
 
       for (const toolCall of toolCalls) {
+        
+        let toolArgs: unknown= {}
+        try{
+          toolArgs= JSON.parse(toolCall.arguments || "{}")
+        } catch {
+          toolArgs= {raw:toolCall.arguments}
+        }
+        await appendEvent(session, {
+          type: "tool_call",
+          tool: toolCall.name,
+          args: toolArgs
+        })
+
         const label = describeToolCall(toolCall.name, toolCall.arguments);
 
         if (skipRemainingTools) {
@@ -342,6 +365,13 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
 
         try {
           const result = await runTool(toolCall.name, toolCall.arguments);
+          
+          await appendEvent(session,{
+            type: "tool_results",
+            tool: toolCall.name,
+            ok: typeof result === "object" ? (result as {ok?: unknown}).ok : true
+          })
+
           const status = getToolStatus(result);
           const activity: ActivityItem = {
             label,
@@ -361,9 +391,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
             },
           });
         } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-
+          const message = error instanceof Error ? error.message : String(error);
           logWarning(`${label} failed`);
 
           toolResults.push({
@@ -380,6 +408,14 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
               }),
             },
           });
+
+          await appendEvent(session,{
+            type: "tool_results",
+            tool: toolCall.name,
+            ok: false,
+            error: message
+          })
+          
         }
       }
       console.log(formatActivity(toolResults.map((result) => result.activity)));
@@ -413,6 +449,11 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       );
       return;
     }
+    
+    await appendTranscript(session, {
+      type: "assistant",
+      text: response.output_text,
+    });
 
     console.log(
       formatAnswer(response.output_text, {
@@ -421,6 +462,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
         toolCalls: toolCallCount,
       }),
     );
+
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
