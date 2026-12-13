@@ -1,6 +1,7 @@
 import { emitKeypressEvents } from "node:readline";
 import { runAgent } from "./agent";
 import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
+import { createPieSession } from "./session-store";
 
 const exitCommands = new Set(["/exit", "/quit", "/q", "exit", "quit"]);
 const promptLabel = "pie › ";
@@ -81,11 +82,12 @@ function formatSlashSuggestions(input: string) {
   ];
 }
 
-function formatSessionStatus() {
+function formatSessionStatus(sessionId:string) {
   return [
     "",
     "╭─ status",
     `│ cwd ${process.cwd()}`,
+    `│ session ${sessionId}`,
     "│ mode interactive",
     "╰────────────────────────────",
   ].join("\n");
@@ -237,6 +239,8 @@ export async function runSession() {
 
   console.log(formatSessionHeader(process.cwd()));
 
+  const session= await createPieSession({rootDir: process.cwd()})
+
   while (true) {
     const input = await readPrompt();
     const command = input.toLowerCase();
@@ -256,7 +260,7 @@ export async function runSession() {
     }
 
     if (command === "/status") {
-      console.log(formatSessionStatus());
+      console.log(formatSessionStatus(session.id));
       continue;
     }
 
@@ -274,6 +278,7 @@ export async function runSession() {
 
     await runAgent(input, {
       showWorkingDirectory: false,
+      session
     });
   }
 }

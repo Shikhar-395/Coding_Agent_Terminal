@@ -3,24 +3,13 @@ import { createClientAndModel } from "./auth";
 import { listFiles, readFileSafe, writeFileSafe } from "./tools/files";
 import { runCommandWithApproval } from "./tools/commands";
 import { applyPatchWithApproval } from "./tools/patches";
-import {
-  commitChangesWithApproval,
-  getGitDiff,
-  getGitStatus,
-} from "./tools/git";
-import {
-  describeToolCall,
-  formatActivity,
-  formatAnswer,
-  logError,
-  logInfo,
-  logWarning,
-  type ActivityItem,
-  withStatus,
-} from "./ui";
+import {commitChangesWithApproval, getGitDiff, getGitStatus} from "./tools/git";
+import {describeToolCall, formatActivity, formatAnswer, logError, logInfo, logWarning, type ActivityItem, withStatus,} from "./ui";
+import type { PieSessions } from "./session-store";
 
 type RunAgentOptions = {
   showWorkingDirectory?: boolean;
+  session?: PieSessions
 };
 
 const maxToolRounds = 12;
@@ -262,9 +251,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
   let modelName = "unknown";
   let toolCallCount = 0;
 
-  const session = await createPieSession({
-    rootDir: process.cwd()
-  })
+  const session =options.session ?? ( await createPieSession({rootDir: process.cwd()}))
 
   await appendTranscript(session, {
     type: "user",
