@@ -1,6 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { confirmAction } from "./approval";
+import type { PieSessions } from "../session-store";
+import { appendChange } from "../session-store";
+import { createFileChangeRecord, savePatchEvidence, createExactReplacementPatch } from "../change-ledger";
 
 type ApplyPatchOptions = {
   path: string;
@@ -8,6 +11,7 @@ type ApplyPatchOptions = {
   newText: string;
   rootDir?: string;
   confirm?: typeof confirmAction;
+  session?: PieSessions
 };
 
 function assertSafePath(relativeFilePath: string, rootDir: string) {
@@ -75,6 +79,28 @@ export async function applyPatchWithApproval(options: ApplyPatchOptions) {
   }
 
   await writeFile(absolutePath, nextContent, "utf8");
+
+  let changeId: string | undefined;
+  let patchPath: string | undefined;
+
+  if(options.session) {
+    changeId= `chg_${Date.now()}`;
+    const patchText= createExactReplacementPatch({file:options.path, oldText:options.oldText, newText:options.newText})
+    patchPath= await savePatchEvidence({sessions:options.session, changeId, patchText})
+
+    const record = createFileChangeRecord({
+      id: changeId,
+      file: options.path,
+      action: "edit",
+      tool: "apply_patch",
+      summary: "Applied exact text replacement.",
+      beforeContent: currentContent,
+      afterContent: nextContent,
+      patchPath,
+    });
+    
+    await appendChange(options.session, record);
+  }
 
   return {
     ok: true,

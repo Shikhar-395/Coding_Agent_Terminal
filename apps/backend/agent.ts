@@ -154,7 +154,7 @@ const tools = [
   },
 ];
 
-async function runTool(name: string, rawArgument: string) {
+async function runTool(name: string, rawArgument: string, session?: PieSessions) {
   const args = JSON.parse(rawArgument || "{}");
 
   if (name === "list_files") {
@@ -194,6 +194,7 @@ async function runTool(name: string, rawArgument: string) {
       oldText: args.oldText,
       newText: args.newText,
       rootDir: process.cwd(),
+      session
     });
   }
 
@@ -351,7 +352,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
         }
 
         try {
-          const result = await runTool(toolCall.name, toolCall.arguments);
+          const result = await runTool(toolCall.name, toolCall.arguments, session);
           
           await appendEvent(session,{
             type: "tool_results",

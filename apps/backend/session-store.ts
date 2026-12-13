@@ -28,11 +28,11 @@ function createSessionId() {
 
     const suffix= Math.random().toString(36).slice(2,8)
 
-    return `ses ${timestamp}_${suffix}`
+    return `ses_${timestamp}_${suffix}`
 }
 
 export function getSessionPath(rootDir: string, id:string): PieSessions {
-    const sessionDir= path.join(rootDir, ".pie", "session", id)
+    const sessionDir= path.join(rootDir, ".pie", "sessions", id)
 
     return {
         id,
