@@ -220,6 +220,7 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
   if (name === "write_file") {
     return writeFileSafe(args.path, args.content, {
       rootDir: process.cwd(),
+      session
     });
   }
 

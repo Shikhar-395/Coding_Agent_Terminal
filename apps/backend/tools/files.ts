@@ -1,4 +1,8 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import type { PieSessions } from "../session-store";
+import { appendChange } from "../session-store";
+import { createDiffStylePatch, createFileChangeRecord, savePatchEvidence } from "../change-ledger";
+
 import path from "node:path";
 import { confirmAction } from "./approval";
 
@@ -17,6 +21,7 @@ type WriteFileOptions = {
   rootDir?: string;
   confirm?: typeof confirmAction;
   maxPreviewCharacters?: number;
+  session?: PieSessions
 };
 
 const IGNORED_DIRS = new Set([
@@ -83,10 +88,7 @@ export async function listFiles(option: ListFilesOptions = {}) {
   return files;
 }
 
-export async function readFileSafe(
-  relativeFilePath: string,
-  option: ReadFileOptions = {},
-) {
+export async function readFileSafe(relativeFilePath: string,option: ReadFileOptions = {}) {
   const rootDir = path.resolve(option.rootDir ?? process.cwd());
   const maxCharacters = option.maxCharacters ?? 12_000;
   const absolutePath = path.resolve(rootDir, relativeFilePath);
@@ -165,6 +167,15 @@ function previewContent(content: string, maxCharacters: number) {
   ].join("\n");
 }
 
+async function readExistingFileIfAny(filePath: string) {
+  try {
+    await access(filePath);
+    return await readFile(filePath, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 export async function writeFileSafe(
   relativeFilePath: string,
   content: string,
@@ -172,6 +183,7 @@ export async function writeFileSafe(
 ) {
   const rootDir = path.resolve(options.rootDir ?? process.cwd());
   const absolutePath = assertSafeWritablePath(relativeFilePath, rootDir);
+  const beforeContent = await readExistingFileIfAny(absolutePath);
   const confirm = options.confirm ?? confirmAction;
   const maxPreviewCharacters = options.maxPreviewCharacters ?? 4_000;
 
@@ -203,10 +215,48 @@ export async function writeFileSafe(
 
   await writeFile(absolutePath, content, "utf8");
 
+  let changeId: string | undefined
+  let patchPath: string | undefined
+
+  if (options.session) {
+    changeId = `chg_${Date.now()}`;
+    const action = beforeContent === undefined ? "create" : "edit";
+
+    const patchText = createDiffStylePatch({
+      file: relativeFilePath,
+      beforeContent,
+      afterContent: content,
+    });
+
+    patchPath = await savePatchEvidence({
+      sessions: options.session,
+      changeId,
+      patchText,
+    });
+
+    const record = createFileChangeRecord({
+      id: changeId,
+      file: relativeFilePath,
+      action,
+      tool: "write_file",
+      summary:
+        action === "create"
+          ? "Created file with approved content."
+          : "Overwrote file with approved content.",
+      beforeContent,
+      afterContent: content,
+      patchPath,
+    });
+
+    await appendChange(options.session, record);
+  }
+
   return {
     ok: true,
     path: relativeFilePath,
     characters: content.length,
     message: "File written.",
+    changeId,
+    patchPath,
   };
 }

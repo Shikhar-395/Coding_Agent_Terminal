@@ -54,20 +54,33 @@ export async function savePatchEvidence(options: {sessions:PieSessions, changeId
     return path.relative(options.sessions.rootDir, patchPath)
 }
 
-export function createExactReplacementPatch(options: {file:string, oldText:string, newText:string}) {
+function prefixLines(prefix: string, text: string) {
+    if (text.length === 0) {
+        return [`${prefix}`];
+    }
+
+    return text.split("\n").map((line) => `${prefix}${line}`);
+}
+
+export function createDiffStylePatch(options: {
+    file: string;
+    beforeContent?: string;
+    afterContent?: string;
+}) {
     return [
-        `--- before: ${options.file}`,
-        `+++ after: ${options.file}`,
-        "",
-        "Old text:",
-        "```",
-        options.oldText,
-        "```",
-        "",
-        "New text:",
-        "```",
-        options.newText,
-        "```",
+        `--- a/${options.file}`,
+        `+++ b/${options.file}`,
+        "@@",
+        ...prefixLines("-", options.beforeContent ?? "[file did not exist]"),
+        ...prefixLines("+", options.afterContent ?? "[file deleted]"),
         "",
     ].join("\n");
+}
+
+export function createExactReplacementPatch(options: {file:string, oldText:string, newText:string}) {
+    return createDiffStylePatch({
+        file: options.file,
+        beforeContent: options.oldText,
+        afterContent: options.newText,
+    });
 }
