@@ -102,7 +102,8 @@ async function formatContextStatus(session:PieSessions){
     "╭─ context",
     `│ included ${context.included.join(", ")}`,
     `│ characters ${context.estimatedCharacters}`,
-    `│ estimated tokens ${Math.ceil(context.estimatedCharacters / 4)}`,
+    `│ estimated tokens ${context.estimatedTokens}`,
+    `│ context usage ${context.estimatedPercent}% of ${context.contextLimit}`,
     "╰────────────────────────────",
   ].join("\n");
 }
@@ -277,7 +278,7 @@ export async function runSession() {
       console.log(formatSessionStatus(session.id));
       continue;
     }
-    
+
     if (command === "/context") {
       console.log(await formatContextStatus(session));
       continue;

@@ -10,8 +10,15 @@ type BuildContextOption= {
 export type BuiltContext = {
   text: string;
   estimatedCharacters: number;
-  included: string[];
+  estimatedTokens: number;
+  contextLimit: number;
+  estimatedPercent: number;
+  included: string[]
 };
+
+function getContextLimit() {
+  return Number(process.env.PIE_CONTEXT_WINDOW ?? 128_000);
+}
 
 async function formatRecentChanges(session?:PieSessions) {
     if(!session){
@@ -51,10 +58,17 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
             recentChanges,
     ].join("\n");
 
+    const estimatedTokens = Math.ceil(text.length / 4);
+    const contextLimit = getContextLimit();
+    const estimatedPercent = Math.round((estimatedTokens / contextLimit) * 1000) / 10;
+
     return {
         text,
         estimatedCharacters: text.length,
         included,
+        estimatedPercent,
+        estimatedTokens,
+        contextLimit
     };
 }
 

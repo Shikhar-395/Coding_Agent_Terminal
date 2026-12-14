@@ -302,9 +302,12 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
     await appendEvent(session, {
       type: "context_built",
       estimatedCharacters: context.estimatedCharacters,
-      estimatedTokens: Math.ceil(context.estimatedCharacters / 4),
+      estimatedTokens: context.estimatedTokens,
+      contextLimit: context.contextLimit,
+      estimatedPercent: context.estimatedPercent,
       included: context.included,
     });
+
     let response = await withStatus("thinking", () =>
       client.responses.create({
         model,
