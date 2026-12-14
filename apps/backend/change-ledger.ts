@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto"
-import { writeFile } from "node:fs/promises";
+import {readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PieSessions } from "./session-store";
 
@@ -7,13 +7,13 @@ export function hashContent(content: string) {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
 }
 
-export type fileChangeAction= "create" | "edit" | "delete"
+export type FileChangeAction= "create" | "edit" | "delete"
 
-export type fileChangedRecord= {
-    type: "file_changed";
+export type FileChangeRecord= {
+    type: "file_change";
     id: string;
     file: string;
-    action: fileChangeAction;
+    action: FileChangeAction;
     tool: string;
     summary: string;
     beforeHash?: string;
@@ -25,7 +25,7 @@ export type fileChangedRecord= {
 type CreateFileChangeRecordOptions = {
   id: string;
   file: string;
-  action: fileChangeAction;
+  action: FileChangeAction;
   tool: string;
   summary: string;
   beforeContent?: string;
@@ -34,9 +34,9 @@ type CreateFileChangeRecordOptions = {
   time?: string;
 };
 
-export function createFileChangeRecord(options: CreateFileChangeRecordOptions): fileChangedRecord{
+export function createFileChangeRecord(options: CreateFileChangeRecordOptions): FileChangeRecord{
     return {
-        type: "file_changed",
+        type: "file_change",
         id: options.id,
         file:options.file,
         action:options.action,
@@ -83,4 +83,14 @@ export function createExactReplacementPatch(options: {file:string, oldText:strin
         beforeContent: options.oldText,
         afterContent: options.newText,
     });
+}
+
+export async function readSessionChanges(session:PieSessions){
+    const content= await readFile(session.changesPath, "utf-8")
+
+    return content
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as FileChangeRecord)
 }

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile, readFile} from "node:fs/promises";
 import path from "node:path"
 
 type CreatePieSessionOptions= {
@@ -87,4 +87,18 @@ export async function appendEvent(session: PieSessions, event: JsonRecord) {
 
 export async function appendChange(session: PieSessions, change: JsonRecord) {
   await appendJsonLine(session.changesPath, change);
+}
+
+export async function readTranscript(session:PieSessions) {
+    const content= await readFile(session.transcriptPath, "utf8")
+
+    return content
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line)=> JSON.parse(line) as {
+        type: "user" | "assistant";
+        text: string;
+        time: string
+    })
 }

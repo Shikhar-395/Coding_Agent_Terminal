@@ -6,6 +6,8 @@ import { applyPatchWithApproval } from "./tools/patches";
 import {commitChangesWithApproval, getGitDiff, getGitStatus} from "./tools/git";
 import {describeToolCall, formatActivity, formatAnswer, logError, logInfo, logWarning, type ActivityItem, withStatus,} from "./ui";
 import type { PieSessions } from "./session-store";
+import { readSessionChanges } from "./change-ledger";
+import { buildContext } from "./context/builder";
 
 type RunAgentOptions = {
   showWorkingDirectory?: boolean;
@@ -152,6 +154,18 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "session_changes",
+    descripton: "Read the files changed in the current Pie session from changes.jsonl.",
+    parameters: {
+      type: "object",
+      properties: {},
+      required: [],
+      additionalProperties: false
+    },
+    strict: true
+  }
 ];
 
 async function runTool(name: string, rawArgument: string, session?: PieSessions) {
@@ -224,6 +238,22 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
     });
   }
 
+  if(name === "session_changes"){
+    if(!session){
+      return{
+        ok: false,
+        error: "no active session is availabe"
+      }
+    }
+
+    const changes= await readSessionChanges(session)
+
+    return {
+      ok: true,
+      changes
+    }
+  }
+
   return {
     ok: false,
     error: `Unknown tool: ${name}`,
@@ -268,11 +298,19 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       logInfo(`Working in: ${process.cwd()}`);
     }
 
+    const context= await buildContext({prompt, session})
+    await appendEvent(session, {
+      type: "context_built",
+      estimatedCharacters: context.estimatedCharacters,
+      estimatedTokens: Math.ceil(context.estimatedCharacters / 4),
+      included: context.included,
+    });
     let response = await withStatus("thinking", () =>
       client.responses.create({
         model,
         instructions: [
           "You are Pie, a coding-agent CLI.",
+          "The input may include a Pie Context section. Use it as background, but prioritize the User Request.",
           "Use tools when you need accurate project file information.",
           "Do not guess file contents. Use read_file when exact code matters.",
           "Use run_command for checks like tests, builds, linting, and typechecking, but only when needed.",
@@ -285,7 +323,12 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
           "If write_file is denied or fails, stop and explain the issue. Do not fall back to run_command to write files.",
           "Use run_command only for commands like installing dependencies, running tests, builds, or starting scripts.",
         ].join("\n"),
-        input: prompt,
+        input: [
+          context.text,
+          "",
+          "# User Request",
+          prompt,
+        ].join("\n"),
         tools,
       }),
     );

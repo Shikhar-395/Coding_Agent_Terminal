@@ -2,6 +2,8 @@ import { emitKeypressEvents } from "node:readline";
 import { runAgent } from "./agent";
 import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
 import { createPieSession } from "./session-store";
+import { buildContext } from "./context/builder";
+import type { PieSessions } from "./session-store";
 
 const exitCommands = new Set(["/exit", "/quit", "/q", "exit", "quit"]);
 const promptLabel = "pie › ";
@@ -89,6 +91,18 @@ function formatSessionStatus(sessionId:string) {
     `│ cwd ${process.cwd()}`,
     `│ session ${sessionId}`,
     "│ mode interactive",
+    "╰────────────────────────────",
+  ].join("\n");
+}
+
+async function formatContextStatus(session:PieSessions){
+  const context= await buildContext({prompt:"Context status check", session})
+  return [
+    "",
+    "╭─ context",
+    `│ included ${context.included.join(", ")}`,
+    `│ characters ${context.estimatedCharacters}`,
+    `│ estimated tokens ${Math.ceil(context.estimatedCharacters / 4)}`,
     "╰────────────────────────────",
   ].join("\n");
 }
@@ -261,6 +275,11 @@ export async function runSession() {
 
     if (command === "/status") {
       console.log(formatSessionStatus(session.id));
+      continue;
+    }
+    
+    if (command === "/context") {
+      console.log(await formatContextStatus(session));
       continue;
     }
 
