@@ -31,6 +31,10 @@ const slashCommands: SlashCommand[] = [
     description: "Show cwd and session info",
   },
   {
+    name: "/context",
+    description: "Show current context sources",
+  },
+  {
     name: "/clear",
     description: "Clear the terminal",
   },

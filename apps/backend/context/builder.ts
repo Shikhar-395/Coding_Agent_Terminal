@@ -91,3 +91,7 @@ async function formatRecentTranscript(session?:PieSessions){
     }).join("\n")
 
 }
+
+export function isContextPressureHigh(context: BuiltContext){
+    return context.estimatedPercent >=80
+}

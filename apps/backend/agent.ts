@@ -7,7 +7,7 @@ import {commitChangesWithApproval, getGitDiff, getGitStatus} from "./tools/git";
 import {describeToolCall, formatActivity, formatAnswer, logError, logInfo, logWarning, type ActivityItem, withStatus,} from "./ui";
 import type { PieSessions } from "./session-store";
 import { readSessionChanges } from "./change-ledger";
-import { buildContext } from "./context/builder";
+import { buildContext, isContextPressureHigh } from "./context/builder";
 
 type RunAgentOptions = {
   showWorkingDirectory?: boolean;
@@ -157,7 +157,7 @@ const tools = [
   {
     type: "function" as const,
     name: "session_changes",
-    descripton: "Read the files changed in the current Pie session from changes.jsonl.",
+    description: "Read the files changed in the current Pie session from changes.jsonl.",
     parameters: {
       type: "object",
       properties: {},
@@ -242,7 +242,7 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
     if(!session){
       return{
         ok: false,
-        error: "no active session is availabe"
+        error: "No active session is available."
       }
     }
 
@@ -299,6 +299,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
     }
 
     const context= await buildContext({prompt, session})
+
     await appendEvent(session, {
       type: "context_built",
       estimatedCharacters: context.estimatedCharacters,
@@ -307,6 +308,16 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
       estimatedPercent: context.estimatedPercent,
       included: context.included,
     });
+    
+    if(isContextPressureHigh(context)){
+      await appendEvent(session,{
+        type: "context_pressure",
+        estimatedPercent: context.estimatedPercent,
+        estimatedToken: context.estimatedTokens,
+        contextLimit: context.contextLimit,
+        action: "needs_cache_prompt"
+      })
+    }
 
     let response = await withStatus("thinking", () =>
       client.responses.create({
