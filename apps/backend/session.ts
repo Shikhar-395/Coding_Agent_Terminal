@@ -4,6 +4,7 @@ import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
 import { createPieSession } from "./session-store";
 import { buildContext } from "./context/builder";
 import type { PieSessions } from "./session-store";
+import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
 
 const exitCommands = new Set(["/exit", "/quit", "/q", "exit", "quit"]);
 const promptLabel = "pie › ";
@@ -95,6 +96,25 @@ function formatSessionStatus(sessionId:string) {
     `│ cwd ${process.cwd()}`,
     `│ session ${sessionId}`,
     "│ mode interactive",
+    "╰────────────────────────────",
+  ].join("\n");
+}
+
+async function compactSession(session:PieSessions){
+  const content= await buildCachePromptContent({
+    session,
+    objective: "Continue the current Pie coding session."
+  })
+
+  const path= await writeCachePrompt({
+    session,
+    content
+ })
+
+  return [
+    "",
+    "╭─ compact",
+    `│ wrote ${path}`,
     "╰────────────────────────────",
   ].join("\n");
 }
@@ -291,6 +311,11 @@ export async function runSession() {
     if (command === "/clear") {
       console.clear();
       console.log(formatSessionHeader(process.cwd()));
+      continue;
+    }
+
+    if(command === "/compact") {
+      console.log(await compactSession(session));
       continue;
     }
 
