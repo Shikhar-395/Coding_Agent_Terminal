@@ -1,6 +1,7 @@
 import {readdir, writeFile} from "node:fs/promises"
 import path from "node:path"
-import type { PieSessions } from "../session-store"
+import { readTranscript, type PieSessions } from "../session-store"
+import { readSessionChanges } from "../change-ledger"
 
 async function getNextCachePromptPath(session: PieSessions) {
     const entries= await readdir(session.sessionDir)
@@ -18,4 +19,55 @@ export async function writeCachePrompt(options: {session:PieSessions, content: s
     await writeFile(filePath, options.content, "utf8")
 
     return path.relative(options.session.rootDir, filePath)
+}
+
+async function formatTranscriptForCache(session:PieSessions){
+    const transcript= await readTranscript(session)
+    if(transcript.length === 0) {
+        return "no transcript recorded"
+    }
+    
+    return transcript
+    .slice(-20)
+    .map((entry)=> {
+        const speaker=  entry.type === "user" ? "User" : "Assistant";
+        return `${speaker}: ${entry.text}`;
+    }).join("\n")
+}
+
+async function formatChangesForCache(session: PieSessions){
+    const changes= await readSessionChanges(session)
+    if(changes.length === 0) {
+        return "no changes recorded"
+    }
+
+    return changes
+    .slice(-25)
+    .map((change)=> {
+        return `- ${change.file}: ${change.action} via ${change.tool} — ${change.summary}`;
+    }).join("\n")
+}
+
+export async function buildCachePromptContent(option: {session:PieSessions, objective?:string}){
+    const transcript= await formatTranscriptForCache(option.session)
+    const changes= await formatChangesForCache(option.session)
+    return [
+        "# Pie Cache Prompt",
+        "",
+        "## Objective",
+        option.objective ?? "Continue the current Pie coding session.",
+        "",
+        "## Session",
+        `- id: ${option.session.id}`,
+        `- generated: ${new Date().toISOString()}`,
+        "",
+        "## Recent transcript",
+        transcript,
+        "",
+        "## Recent changes",
+        changes,
+        "",
+        "## Instructions",
+        "Use this as compressed context for continuing the session.",
+    ].join("\n");
 }
