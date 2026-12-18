@@ -1,6 +1,7 @@
 import type { PieSessions } from "../session-store";
 import { readTranscript } from "../session-store";
 import { readSessionChanges } from "../change-ledger";
+import { readLatestCachePrompt } from "./cache-prompt";
 
 type BuildContextOption= {
     prompt: string,
@@ -40,7 +41,8 @@ async function formatRecentChanges(session?:PieSessions) {
 export async function buildContext(options: BuildContextOption): Promise<BuiltContext> {
     const recentChanges = await formatRecentChanges(options.session);
     const recentTranscript = await formatRecentTranscript(options.session);
-    const included = ["current_task", "session_id", "recent_transcript", "recent_changes"];
+    const included = ["current_task", "session_id", "recent_transcript", "recent_changes", "cache_prompt"];
+    const latestCachePrompt = await formatLatestCachePrompt(options.session);
 
     const text = [
         "# Pie Context",
@@ -56,6 +58,10 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
         "",
         "## Recent changes",
             recentChanges,
+        "",
+        "## Cache prompt",
+            latestCachePrompt,
+        "",
     ].join("\n");
 
     const estimatedTokens = Math.ceil(text.length / 4);
@@ -94,4 +100,21 @@ async function formatRecentTranscript(session?:PieSessions){
 
 export function isContextPressureHigh(context: BuiltContext){
     return context.estimatedPercent >=80
+}
+
+async function formatLatestCachePrompt(session?: PieSessions){
+    if(!session){
+        return "no actice session"
+    }
+
+    const cachePrompt= await readLatestCachePrompt(session)
+    if(!cachePrompt){
+        return "no cache prompt created yet"
+    }
+
+    return [
+        `Source: ${cachePrompt.path}`,
+        "",
+        cachePrompt.content,
+    ].join("\n");
 }

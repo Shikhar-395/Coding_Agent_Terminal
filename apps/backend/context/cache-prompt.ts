@@ -1,4 +1,4 @@
-import {readdir, writeFile} from "node:fs/promises"
+import {readFile, readdir, writeFile} from "node:fs/promises"
 import path from "node:path"
 import { readTranscript, type PieSessions } from "../session-store"
 import { readSessionChanges } from "../change-ledger"
@@ -70,4 +70,20 @@ export async function buildCachePromptContent(option: {session:PieSessions, obje
         "## Instructions",
         "Use this as compressed context for continuing the session.",
     ].join("\n");
+}
+
+export async function readLatestCachePrompt(session: PieSessions){
+    const entries= await readdir(session.sessionDir)
+    const cachePrompts = entries.filter((entry) => /^cache-prompt-\d+\.txt$/.test(entry)).sort();
+    const latest= cachePrompts.at(-1)
+    if(!latest){
+        return undefined
+    }
+
+    const filePath= path.join(session.sessionDir, latest)
+    const content= await readFile(filePath, "utf8")
+    return {
+        path: path.relative(session.rootDir, filePath),
+        content,
+    };
 }
