@@ -317,6 +317,7 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
         contextLimit: context.contextLimit,
         action: "needs_cache_prompt"
       })
+      logWarning(`Context is ${context.estimatedPercent}% full. Run /compact to create a cache prompt.`,);
     }
 
     let response = await withStatus("thinking", () =>
