@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { applyPatchWithApproval } from "./patches";
+import { applyPatchWithApproval } from "../../src/tools/patches";
 
 async function createTempProject() {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), "pie-patch-test-"));

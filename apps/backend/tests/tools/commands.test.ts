@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runCommandWithApproval } from "./commands";
+import { runCommandWithApproval } from "../../src/tools/commands";
 
 async function createTempProject() {
   return mkdtemp(path.join(os.tmpdir(), "pie-command-test-"));

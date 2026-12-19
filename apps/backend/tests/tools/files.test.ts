@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listFiles, readFileSafe, writeFileSafe } from "./files";
+import { listFiles, readFileSafe, writeFileSafe } from "../../src/tools/files";
 
 async function createTempProject() {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), "pie-test-"));

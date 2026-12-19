@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeToolCall, formatActivity, formatAnswer } from "./ui";
+import { describeToolCall, formatActivity, formatAnswer } from "../src/ui";
 
 describe("ui helpers", () => {
   it("formats final answers with a Pie header", () => {
@@ -23,11 +23,11 @@ describe("ui helpers", () => {
   });
 
   it("formats activity summaries", () => {
-    expect(formatActivity(["read apps/backend/index.ts"])).toContain(
+    expect(formatActivity(["read apps/backend/src/index.ts"])).toContain(
       "tools · 1 tool",
     );
-    expect(formatActivity(["read apps/backend/index.ts"])).toContain(
-      "read apps/backend/index.ts",
+    expect(formatActivity(["read apps/backend/src/index.ts"])).toContain(
+      "read apps/backend/src/index.ts",
     );
   });
 
@@ -49,9 +49,9 @@ describe("ui helpers", () => {
     expect(
       describeToolCall(
         "read_file",
-        JSON.stringify({ path: "apps/backend/index.ts" }),
+        JSON.stringify({ path: "apps/backend/src/index.ts" }),
       ),
-    ).toBe("read apps/backend/index.ts");
+    ).toBe("read apps/backend/src/index.ts");
   });
 
   it("describes run_command tool calls without executing them", () => {

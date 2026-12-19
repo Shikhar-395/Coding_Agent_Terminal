@@ -75,15 +75,18 @@ export AZURE_OPENAI_DEPLOYMENT="your_deployment_name"
 ## Repository layout
 
 - `apps/backend` — the CLI package published as [`shikhar_code`](https://www.npmjs.com/package/shikhar_code)
+  - `src/` — backend CLI source code
+  - `tests/` — backend unit tests
 - `packages/ui` — shared UI package scaffold
 - `packages/eslint-config` — shared lint configuration
 - `packages/typescript-config` — shared TypeScript configuration
+- `.pie/` — local runtime sessions, cache prompts, and memory data (ignored by Git)
 
 ## Development
 
 ```bash
 bun install
 cd apps/backend
-bun run index.ts
+bun run src/index.ts
 bun test
 ```

@@ -76,6 +76,13 @@ export AZURE_OPENAI_DEPLOYMENT="your_deployment_name"
 
 ```bash
 bun install
-bun run index.ts
+bun run src/index.ts
 bun test
 ```
+
+## Folder structure
+
+- `src/` — CLI implementation
+- `src/context/` — context, cache prompt, and memory-related code
+- `src/tools/` — approval-gated file, shell, patch, and Git tools
+- `tests/` — unit tests grouped away from runtime source

@@ -2,27 +2,18 @@
   "name": "shikhar_code",
   "version": "0.1.0",
   "description": "A learning-focused coding agent CLI",
-  "module": "index.ts",
+  "module": "src/index.ts",
   "type": "module",
   "packageManager": "bun@1.3.14",
   "bin": {
-    "shikhar_code": "index.ts"
+    "shikhar_code": "src/index.ts"
   },
   "files": [
-    "index.ts",
-    "agent.ts",
-    "auth.ts",
-    "session.ts",
-    "ui.ts",
-    "tools/approval.ts",
-    "tools/commands.ts",
-    "tools/files.ts",
-    "tools/git.ts",
-    "tools/patches.ts",
+    "src",
     "README.md"
   ],
   "scripts": {
-    "dev": "bun run index.ts",
+    "dev": "bun run src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
