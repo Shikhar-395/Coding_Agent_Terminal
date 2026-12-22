@@ -297,11 +297,7 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
     }
   }
 
-  return {
-    ok: false,
-    error: `Unknown tool: ${name}`,
-  };
-
+  
   if(name === "read_memory"){
     const file= args.file
     if(file !== "prefreneces" && file !== "project" && file !== "decisions"){
@@ -309,8 +305,7 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
         ok: false,
         error: "Invalid memory file "
       }
-    }
-
+    } 
     const content = await readMemory(file, process.cwd())
     return {
       ok: true,
@@ -318,23 +313,46 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
       content
     }
   }
-
+  
   if(name === "remember_memory"){
-    const file= args.file
-
+    const file= args.file    
     if(file !== "prefreneces" && file !== "project" && file !== "decisions"){
       return {
         ok: false,
         error: "Invalid memory file "
       }
-    }
-
-    return rememberMemoryWithApproval({
+    }  
+    const result = await rememberMemoryWithApproval({
       file,
       text: String(args.text ?? ""),
       rootDir: process.cwd()
     })
+
+    if(session) {
+      await appendEvent(session,{
+        type: "memory_write",
+        file,
+        ok: 
+          typeof result === "object" &&
+          result !== null &&
+          "ok" in result
+            ? (result as { ok?: unknown }).ok
+            : true,
+        denied:
+          typeof result === "object" &&
+          result !== null &&
+          "denied" in result
+            ? (result as { denied?: unknown }).denied
+          : false,
+      })
+    }
   }
+
+
+  return {
+    ok: false,
+    error: `Unknown tool: ${name}`,
+  };
 }
 
 function getToolStatus(result: unknown): ActivityItem["status"] {
