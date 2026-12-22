@@ -124,7 +124,7 @@ async function formatLatestCachePrompt(session?: PieSessions){
     ].join("\n");
 }
 
-async function formatMemory(rootDir= process.cwd()){
+export async function formatMemory(rootDir= process.cwd()){
     const [preferences, decisions, project]= await Promise.all([
         readMemory("preferences", rootDir),
         readMemory("decisions", rootDir),

@@ -2,7 +2,7 @@ import { emitKeypressEvents } from "node:readline";
 import { runAgent } from "./agent";
 import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
 import { createPieSession } from "./session-store";
-import { buildContext } from "./context/builder";
+import { buildContext, formatMemory } from "./context/builder";
 import type { PieSessions } from "./session-store";
 import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
 import { readMemory, appendMemory, type MemoryFile } from "./context/memory-store";
@@ -35,6 +35,10 @@ const slashCommands: SlashCommand[] = [       // for suggestion cli to user
   {
     name: "/context",
     description: "Show current context sources",
+  },
+  {
+    name: "/memory-context",
+    description: "Show memory included in model context",
   },
   {
     name: "/remember",
@@ -372,6 +376,19 @@ export async function runSession() {
 
     if (command === "/context") {
       console.log(await formatContextStatus(session));
+      continue;
+    }
+
+    if (command === "/memory-context") {
+      const memory = await formatMemory(process.cwd());
+
+      console.log([
+        "",
+        "╭─ memory context",
+        ...memory.split("\n").map((line) => `│ ${line}`),
+        "╰────────────────────────────",
+      ].join("\n"));
+
       continue;
     }
 
