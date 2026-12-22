@@ -1,7 +1,15 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { confirmAction } from "../tools/approval";
 
 export type MemoryFile = "preferences" | "decisions" | "project";
+
+type RememberMemoryOptions = {
+  file: MemoryFile;
+  text: string;
+  rootDir?: string;
+  confirm?: typeof confirmAction;
+};
 
 const memoryFileNames: Record<MemoryFile, string> = {
   preferences: "preferences.md",
@@ -45,4 +53,36 @@ export async function appendMemory(file:MemoryFile, text:string, rootDir= proces
     ].join("\n");
 
     await appendFile(getMemoryPath(rootDir, file), entry, "utf8");
+}
+
+export async function rememberMemoryWithApproval(options:RememberMemoryOptions){
+    const confirm= options.confirm ?? confirmAction
+    const rootDir= options.rootDir ?? process.cwd()
+
+    const approved= await confirm({
+        title: "Pie wants to remember something",
+         details: [
+            `Memory file: ${options.file}`,
+            "",
+            "Memory:",
+            "```",
+            options.text,
+            "```",
+        ].join("\n"),
+    })
+
+    if(!approved){
+        return {
+            ok: false,
+            denied: true,
+            reason : "User denied memory write"
+        }
+    }
+
+    await appendMemory(options.file, options.text, rootDir)
+    return {
+        ok: true,
+        file: options.file,
+        message: "Memory saved ."
+    }
 }

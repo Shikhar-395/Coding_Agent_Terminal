@@ -8,6 +8,7 @@ import {describeToolCall, formatActivity, formatAnswer, logError, logInfo, logWa
 import type { PieSessions } from "./session-store";
 import { readSessionChanges } from "./change-ledger";
 import { buildContext, isContextPressureHigh } from "./context/builder";
+import { readMemory, rememberMemoryWithApproval } from "./context/memory-store";
 
 type RunAgentOptions = {
   showWorkingDirectory?: boolean;
@@ -165,7 +166,49 @@ const tools = [
       additionalProperties: false
     },
     strict: true
-  }
+  },
+  {
+    type: "function" as const,
+    name: "read_memory",
+    description:
+      "Read long-term Pie memory. Use when the user asks about preferences, decisions, or project memory.",
+    parameters: {
+      type: "object",
+      properties: {
+        file: {
+          type: "string",
+          enum: ["preferences", "decisions", "project"],
+          description: "Which memory file to read.",
+        },
+      },
+      required: ["file"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: "function" as const,
+    name: "remember_memory",
+    description:
+      "Save long-term Pie memory after explicit human approval. Use only when the user asks Pie to remember a preference, decision, or project fact.",
+    parameters: {
+      type: "object",
+      properties: {
+        file: {
+          type: "string",
+          enum: ["preferences", "decisions", "project"],
+          description: "Which memory file to append to.",
+        },
+        text: {
+          type: "string",
+          description: "The memory text to save.",
+        },
+      },
+      required: ["file", "text"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
 ];
 
 async function runTool(name: string, rawArgument: string, session?: PieSessions) {
@@ -258,6 +301,40 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
     ok: false,
     error: `Unknown tool: ${name}`,
   };
+
+  if(name === "read_memory"){
+    const file= args.file
+    if(file !== "prefreneces" && file !== "project" && file !== "decisions"){
+      return {
+        ok: false,
+        error: "Invalid memory file "
+      }
+    }
+
+    const content = await readMemory(file, process.cwd())
+    return {
+      ok: true,
+      file,
+      content
+    }
+  }
+
+  if(name === "remember_memory"){
+    const file= args.file
+
+    if(file !== "prefreneces" && file !== "project" && file !== "decisions"){
+      return {
+        ok: false,
+        error: "Invalid memory file "
+      }
+    }
+
+    return rememberMemoryWithApproval({
+      file,
+      text: String(args.text ?? ""),
+      rootDir: process.cwd()
+    })
+  }
 }
 
 function getToolStatus(result: unknown): ActivityItem["status"] {
@@ -337,6 +414,9 @@ export async function runAgent(prompt: string, options: RunAgentOptions = {}) {
           "Use write_file to create new files. Do not create files with heredoc shell commands.",
           "If write_file is denied or fails, stop and explain the issue. Do not fall back to run_command to write files.",
           "Use run_command only for commands like installing dependencies, running tests, builds, or starting scripts.",
+          "Use read_memory when the user asks what Pie remembers about preferences, decisions, or the project.",
+          "Use remember_memory only when the user explicitly asks Pie to remember something for future sessions.",
+          "Never save memory silently; remember_memory requires approval.",
         ].join("\n"),
         input: [
           context.text,
