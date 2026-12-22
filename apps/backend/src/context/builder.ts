@@ -133,12 +133,22 @@ async function formatMemory(rootDir= process.cwd()){
     ])
         return [
             "### Preferences",
-            preferences.trim() || "No preferences recorded.",
+            lastLines(preferences, 20) || "No preferences recorded.",
             "",
             "### Decisions",
-            decisions.trim() || "No decisions recorded.",
+            lastLines(decisions, 20) || "No decisions recorded.",
             "",
             "### Project",
-            project.trim() || "No project memory recorded.",
+            lastLines(project, 30) || "No project memory recorded.",
         ].join("\n");
+}
+
+function lastLines(content: string, count: number) {
+    const lines = content.trim().split("\n").filter(Boolean);
+
+    if (lines.length === 0) {
+        return "";
+    }
+
+    return lines.slice(-count).join("\n");
 }
