@@ -5,6 +5,7 @@ import { createPieSession } from "./session-store";
 import { buildContext } from "./context/builder";
 import type { PieSessions } from "./session-store";
 import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
+import { appendMemory, type MemoryFile } from "./context/memory-store";
 
 const exitCommands = new Set(["/exit", "/quit", "/q", "exit", "quit"]);
 const promptLabel = "pie › ";
@@ -22,7 +23,7 @@ type SlashCommand = {
   aliases?: string[];
 };
 
-const slashCommands: SlashCommand[] = [
+const slashCommands: SlashCommand[] = [       // for suggestion cli to user 
   {
     name: "/help",
     description: "Show available commands",
@@ -34,6 +35,10 @@ const slashCommands: SlashCommand[] = [
   {
     name: "/context",
     description: "Show current context sources",
+  },
+  {
+    name: "/remember",
+    description: "store the long term memory"
   },
   {
     name: "/clear",
@@ -130,6 +135,31 @@ async function formatContextStatus(session:PieSessions){
     `│ context usage ${context.estimatedPercent}% of ${context.contextLimit}`,
     "╰────────────────────────────",
   ].join("\n");
+}
+
+function parseRememberCommand(input: string){
+  const [,file, ...textParts]= input.split(" ")
+  const text= textParts.join(" ").trim()
+  if(file !== "preferences" && file !== "decisions" && file !== "project"){
+    return {
+      ok: false as const,
+      error:"Usage: /remember preferences|decisions|project <text>",
+    }
+  }
+
+  if (!text) {
+    return {
+      ok: false as const,
+      error:
+        "Usage: /remember preferences|decisions|project <text>",
+    };
+  }
+
+  return {
+    ok: true as const,
+    file: file as MemoryFile,
+    text,
+  }
 }
 
 function readPrompt() {
@@ -317,6 +347,24 @@ export async function runSession() {
     if(command === "/compact") {
       console.log(await compactSession(session));
       continue;
+    }
+
+    if(command.startsWith("/remember")){
+      const parsed= parseRememberCommand(input)
+      if(!parsed.ok){
+        console.log(parsed.error)
+        continue
+      }
+
+      await appendMemory(parsed.file, parsed.text, process.cwd())
+      console.log([
+        "",
+        "╭─ memory",
+        `│ saved to ${parsed.file}`,
+        "╰────────────────────────────",
+      ].join("\n"));
+
+      continue
     }
 
     if (command.startsWith("/")) {

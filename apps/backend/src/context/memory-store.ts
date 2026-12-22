@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-type MemoryFile = "preferences" | "decisions" | "project";
+export type MemoryFile = "preferences" | "decisions" | "project";
 
 const memoryFileNames: Record<MemoryFile, string> = {
   preferences: "preferences.md",
