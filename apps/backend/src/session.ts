@@ -5,7 +5,7 @@ import { createPieSession } from "./session-store";
 import { buildContext } from "./context/builder";
 import type { PieSessions } from "./session-store";
 import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
-import { appendMemory, type MemoryFile } from "./context/memory-store";
+import { readMemory, appendMemory, type MemoryFile } from "./context/memory-store";
 
 const exitCommands = new Set(["/exit", "/quit", "/q", "exit", "quit"]);
 const promptLabel = "pie › ";
@@ -39,6 +39,10 @@ const slashCommands: SlashCommand[] = [       // for suggestion cli to user
   {
     name: "/remember",
     description: "store the long term memory"
+  },
+  {
+    name: "/memory",                              // shows the long term memory of pie
+    description: "show long term memory"
   },
   {
     name: "/clear",
@@ -135,6 +139,39 @@ async function formatContextStatus(session:PieSessions){
     `│ context usage ${context.estimatedPercent}% of ${context.contextLimit}`,
     "╰────────────────────────────",
   ].join("\n");
+}
+
+async function formatMemoryStatus() {
+  const rootDir= process.cwd()
+  const [preferences, decisions, project]= await Promise.all([
+    readMemory("preferences", rootDir),
+    readMemory("decisions", rootDir),
+    readMemory("project", rootDir)
+  ])
+  return [
+    "",
+    "╭─ memory",
+    "│ preferences",
+    ...formatMemoryLines(preferences),
+    "│",
+    "│ decisions",
+    ...formatMemoryLines(decisions),
+    "│",
+    "│ project",
+    ...formatMemoryLines(project),
+    "╰────────────────────────────",
+  ].join("\n");
+}
+
+function formatMemoryLines(content: string){
+  const trimmed= content.trim()
+  if(!trimmed){
+    return [" | empty"]
+  }
+  return trimmed
+    .split("\n")
+    .slice(-8)
+    .map((line) => `│   ${line}`);
 }
 
 function parseRememberCommand(input: string){
@@ -347,6 +384,11 @@ export async function runSession() {
     if(command === "/compact") {
       console.log(await compactSession(session));
       continue;
+    }
+
+    if(command === "/memory") {
+      console.log(await formatMemoryStatus())
+      continue
     }
 
     if(command.startsWith("/remember")){
