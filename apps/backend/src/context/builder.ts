@@ -2,6 +2,7 @@ import type { PieSessions } from "../session-store";
 import { readTranscript } from "../session-store";
 import { readSessionChanges } from "../change-ledger";
 import { readLatestCachePrompt } from "./cache-prompt";
+import { readMemory } from "./memory-store";
 
 type BuildContextOption= {
     prompt: string,
@@ -41,8 +42,9 @@ async function formatRecentChanges(session?:PieSessions) {
 export async function buildContext(options: BuildContextOption): Promise<BuiltContext> {
     const recentChanges = await formatRecentChanges(options.session);
     const recentTranscript = await formatRecentTranscript(options.session);
-    const included = ["current_task", "session_id", "recent_transcript", "recent_changes", "cache_prompt"];
+    const included = ["current_task", "session_id", "recent_transcript", "recent_changes", "cache_prompt", "memory"];
     const latestCachePrompt = await formatLatestCachePrompt(options.session);
+    const memory = await formatMemory()
 
     const text = [
         "# Pie Context",
@@ -61,6 +63,9 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
         "",
         "## Cache prompt",
             latestCachePrompt,
+        "",
+        "## Memory",
+            memory,
         "",
     ].join("\n");
 
@@ -117,4 +122,23 @@ async function formatLatestCachePrompt(session?: PieSessions){
         "",
         cachePrompt.content,
     ].join("\n");
+}
+
+async function formatMemory(rootDir= process.cwd()){
+    const [preferences, decisions, project]= await Promise.all([
+        readMemory("preferences", rootDir),
+        readMemory("decisions", rootDir),
+        readMemory("project", rootDir)
+
+    ])
+        return [
+            "### Preferences",
+            preferences.trim() || "No preferences recorded.",
+            "",
+            "### Decisions",
+            decisions.trim() || "No decisions recorded.",
+            "",
+            "### Project",
+            project.trim() || "No project memory recorded.",
+        ].join("\n");
 }
