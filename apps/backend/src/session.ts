@@ -1,7 +1,7 @@
 import { emitKeypressEvents } from "node:readline";
 import { runAgent } from "./agent";
 import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
-import { createPieSession } from "./session-store";
+import { createPieSession, appendEvent } from "./session-store";
 import { buildContext, formatMemory, getMemoryContextPercent, isMemoryContextHigh } from "./context/builder";
 import type { PieSessions } from "./session-store";
 import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
@@ -122,12 +122,21 @@ async function compactSession(session:PieSessions){
   const path= await writeCachePrompt({
     session,
     content
- })
+  })
+
+  await appendEvent(session,{
+    type: "compaction",
+    cachePromptPath: path,
+    strategy: "cache_prompt_plus_recent_transcript",
+    keepRecentMessages: 6,
+  })
 
   return [
     "",
     "╭─ compact",
     `│ wrote ${path}`,
+    "│ strategy cache_prompt_plus_recent_transcript",
+    "│ kept recent messages 6",
     "╰────────────────────────────",
   ].join("\n");
 }
