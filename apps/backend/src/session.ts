@@ -2,7 +2,7 @@ import { emitKeypressEvents } from "node:readline";
 import { runAgent } from "./agent";
 import { formatSessionHeader, formatSessionHelp, logError } from "./ui";
 import { createPieSession } from "./session-store";
-import { buildContext, formatMemory } from "./context/builder";
+import { buildContext, formatMemory, getMemoryContextPercent, isMemoryContextHigh } from "./context/builder";
 import type { PieSessions } from "./session-store";
 import { buildCachePromptContent, writeCachePrompt } from "./context/cache-prompt";
 import { readMemory, appendMemory, type MemoryFile } from "./context/memory-store";
@@ -134,13 +134,22 @@ async function compactSession(session:PieSessions){
 
 async function formatContextStatus(session:PieSessions){
   const context= await buildContext({prompt:"Context status check", session})
+  const memoryPercent = getMemoryContextPercent(context);
+  const memoryWarning = isMemoryContextHigh(context)
+    ? "│ memory warning memory is large; consider pruning memory"
+    : "│ memory warning none";
+
   return [
     "",
     "╭─ context",
     `│ included ${context.included.join(", ")}`,
     `│ characters ${context.estimatedCharacters}`,
     `│ estimated tokens ${context.estimatedTokens}`,
+    `│ memory characters ${context.memoryCharacters}`,
+    `│ memory estimated tokens ${context.memoryEstimatedTokens}`,
+    `│ memory share ${memoryPercent}%`,
     `│ context usage ${context.estimatedPercent}% of ${context.contextLimit}`,
+    memoryWarning,
     "╰────────────────────────────",
   ].join("\n");
 }

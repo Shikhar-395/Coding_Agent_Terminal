@@ -13,6 +13,8 @@ export type BuiltContext = {
   text: string;
   estimatedCharacters: number;
   estimatedTokens: number;
+  memoryCharacters: number;
+  memoryEstimatedTokens: number;
   contextLimit: number;
   estimatedPercent: number;
   included: string[]
@@ -45,6 +47,8 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
     const included = ["current_task", "session_id", "recent_transcript", "recent_changes", "cache_prompt", "memory"];
     const latestCachePrompt = await formatLatestCachePrompt(options.session);
     const memory = await formatMemory()
+    const memoryCharacters = memory.length;
+    const memoryEstimatedTokens = Math.ceil(memoryCharacters / 4);
 
     const text = [
         "# Pie Context",
@@ -79,6 +83,8 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
         included,
         estimatedPercent,
         estimatedTokens,
+        memoryCharacters,
+        memoryEstimatedTokens,
         contextLimit
     };
 }
@@ -105,6 +111,18 @@ async function formatRecentTranscript(session?:PieSessions){
 
 export function isContextPressureHigh(context: BuiltContext){
     return context.estimatedPercent >=80
+}
+
+export function getMemoryContextPercent(context: BuiltContext) {
+    if (context.estimatedTokens === 0) {
+        return 0;
+    }
+
+    return Math.round((context.memoryEstimatedTokens / context.estimatedTokens) * 1000) / 10;
+}
+
+export function isMemoryContextHigh(context: BuiltContext) {
+    return getMemoryContextPercent(context) >= 25;
 }
 
 async function formatLatestCachePrompt(session?: PieSessions){
