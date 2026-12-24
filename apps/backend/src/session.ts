@@ -152,6 +152,7 @@ async function formatContextStatus(session:PieSessions){
     "",
     "╭─ context",
     `│ included ${context.included.join(", ")}`,
+    `│ cache prompt ${context.cachePromptPath ?? "none"}`,
     `│ characters ${context.estimatedCharacters}`,
     `│ estimated tokens ${context.estimatedTokens}`,
     `│ memory characters ${context.memoryCharacters}`,

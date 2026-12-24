@@ -170,8 +170,7 @@ const tools = [
   {
     type: "function" as const,
     name: "read_memory",
-    description:
-      "Read long-term Pie memory. Use when the user asks about preferences, decisions, or project memory.",
+    description: "Read long-term Pie memory. Use when the user asks about preferences, decisions, or project memory.",
     parameters: {
       type: "object",
       properties: {
@@ -209,6 +208,28 @@ const tools = [
     },
     strict: true,
   },
+  {
+    type: "function" as const,
+    name: "subagent_task",
+    description: "Plan a read only subagent task. Currently returns a not implemented response.",
+    parameters: {
+      type: "object",
+      properties: {
+        task: {
+          type: "string",
+          description: "The task the subagent should perform.",
+        },
+        purpose: {
+          type: "string",
+          enum: ["research", "review", "verify"],
+          description: "The type of read only subagent task.",
+        },
+      },
+      required: ["task", "purpose"],
+      additionalProperties: false,
+    },
+    strict: true,
+  }
 ];
 
 async function runTool(name: string, rawArgument: string, session?: PieSessions) {
@@ -348,6 +369,13 @@ async function runTool(name: string, rawArgument: string, session?: PieSessions)
     }
   }
 
+  if (name === "subagent_task") {
+    return {
+      ok: false,
+      implemented: false,
+      message: "Subagents are not implemented yet. Continue using local tools.",
+    };
+  }
 
   return {
     ok: false,

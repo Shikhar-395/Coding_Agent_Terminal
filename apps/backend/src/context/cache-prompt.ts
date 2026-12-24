@@ -63,12 +63,12 @@ export async function buildCachePromptContent(option: {session:PieSessions, obje
         `- id: ${option.session.id}`,
         `- generated: ${new Date().toISOString()}`,
         "",
+        "## Previous cache prompt",
         previousCachePrompt
             ? [
                 `Source: ${previousCachePrompt.path}`,
                 "",
-                previousCachePrompt.content,
-            ].join("\n")
+                truncateText(previousCachePrompt.content, 8_000),].join("\n")
             : "No previous cache prompt.",
         "",
         "## Recent transcript",
@@ -96,4 +96,16 @@ export async function readLatestCachePrompt(session: PieSessions){
         path: path.relative(session.rootDir, filePath),
         content,
     };
+}
+
+function truncateText(text:string, maxCharacters: number){
+    if(text.length <= maxCharacters) {
+        return text
+    }
+
+    return [
+        text.slice(0, maxCharacters),
+        "",
+        `[Previous cache prompt truncated after ${maxCharacters} characters]`,
+    ].join("\n");
 }

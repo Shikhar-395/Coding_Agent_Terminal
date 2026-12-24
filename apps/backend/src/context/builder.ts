@@ -47,6 +47,7 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
     const recentTranscript = await formatRecentTranscript(options.session);
     const included = ["current_task", "session_id", "recent_transcript", "recent_changes", "cache_prompt", "memory"];
     const latestCachePrompt = await formatLatestCachePrompt(options.session);
+    const cachePromptPath = await getLatestCachePromptPath(options.session);
     const memory = await formatMemory()
     const memoryCharacters = memory.length;
     const memoryEstimatedTokens = Math.ceil(memoryCharacters / 4);
@@ -68,6 +69,9 @@ export async function buildContext(options: BuildContextOption): Promise<BuiltCo
         "",
         "## Cache prompt",
             latestCachePrompt,
+        "",
+        " ## cachePromptPath",
+            cachePromptPath,
         "",
         "## Memory",
             memory,
@@ -179,4 +183,6 @@ async function getLatestCachePromptPath(session?:PieSessions) {
     }
 
     const cachePrompt= await readLatestCachePrompt(session)
+
+    return cachePrompt?.path
 }
