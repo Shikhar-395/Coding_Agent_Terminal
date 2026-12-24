@@ -18,6 +18,7 @@ export type BuiltContext = {
   contextLimit: number;
   estimatedPercent: number;
   included: string[]
+  cachePromptPath?: string;
 };
 
 function getContextLimit() {
@@ -169,4 +170,13 @@ function lastLines(content: string, count: number) {
     }
 
     return lines.slice(-count).join("\n");
+}
+
+
+async function getLatestCachePromptPath(session?:PieSessions) {
+    if(!session) {
+        return undefined
+    }
+
+    const cachePrompt= await readLatestCachePrompt(session)
 }

@@ -51,6 +51,8 @@ async function formatChangesForCache(session: PieSessions){
 export async function buildCachePromptContent(option: {session:PieSessions, objective?:string}){
     const transcript= await formatTranscriptForCache(option.session)
     const changes= await formatChangesForCache(option.session)
+    const previousCachePrompt = await readLatestCachePrompt(option.session);
+
     return [
         "# Pie Cache Prompt",
         "",
@@ -60,6 +62,14 @@ export async function buildCachePromptContent(option: {session:PieSessions, obje
         "## Session",
         `- id: ${option.session.id}`,
         `- generated: ${new Date().toISOString()}`,
+        "",
+        previousCachePrompt
+            ? [
+                `Source: ${previousCachePrompt.path}`,
+                "",
+                previousCachePrompt.content,
+            ].join("\n")
+            : "No previous cache prompt.",
         "",
         "## Recent transcript",
         transcript,
